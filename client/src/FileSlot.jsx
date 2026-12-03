@@ -31,6 +31,10 @@ export default function FileSlot({
   const inputRef = useRef(null);
   const hasFile = Boolean(present);
   const kind = isPdf(fileName, mime) ? "pdf" : isImage(fileName, mime) ? "image" : "file";
+  const frameSrc =
+    kind === "pdf" && previewUrl
+      ? `${previewUrl}${previewUrl.includes("#") ? "&" : "#"}toolbar=0&navpanes=0&scrollbar=0&view=FitH`
+      : previewUrl;
 
   return (
     <div className={`brand-slot${hasFile ? " is-complete" : ""}`}>
@@ -43,7 +47,9 @@ export default function FileSlot({
       {hasFile ? (
         <div className="brand-slot-preview">
           {previewUrl && kind === "pdf" ? (
-            <iframe className="asset-preview-frame" title={`${label} preview`} src={previewUrl} />
+            <div className="preview-clip">
+              <iframe className="asset-preview-frame" title={`${label} preview`} src={frameSrc} />
+            </div>
           ) : previewUrl && kind === "image" ? (
             <img className="asset-preview-img" src={previewUrl} alt={fileName || label} />
           ) : (
