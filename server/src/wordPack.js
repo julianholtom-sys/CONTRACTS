@@ -25,6 +25,7 @@ import { insuranceFor } from "./partyRecords.js";
 import { readPartySignature, recordForEnvelopeParty, sameSigner } from "./savedSignatures.js";
 import { SIGNATURE_MAX_HEIGHT } from "./signatureInput.js";
 import { readBytes, writeBase64Png, writeBytes } from "./storage.js";
+import { wordFilePdf } from "./wordPreview.js";
 import { paymentModelsLabel } from "./wordContract.js";
 
 /*
@@ -161,10 +162,13 @@ export async function savePackTemplate(entityId, contractType, file) {
   }
   const outline = docxOutline(file.buffer, { names: [entity.display_name, entity.legal_name] });
   if (!outline.sections.length) throw new Error("No Parts with fields were found in this Word file");
-  const preview = await PDFDocument.create();
-  const fonts = await packFonts(preview, entity);
-  renderBlocks(new PackWriter(preview, fonts), packBlocks(fillDocx(file.buffer, { keepTokens: true })).blocks, { showFields: true });
-  const pdf = Buffer.from(await preview.save());
+  let pdf = await wordFilePdf(file.buffer);
+  if (!pdf) {
+    const preview = await PDFDocument.create();
+    const fonts = await packFonts(preview, entity);
+    renderBlocks(new PackWriter(preview, fonts), packBlocks(fillDocx(file.buffer, { keepTokens: true })).blocks, { showFields: true });
+    pdf = Buffer.from(await preview.save());
+  }
   const stamp = `pack-${contractType}-${Date.now()}`;
   const docx = writeBytes("uploads", `${stamp}.docx`, file.buffer);
   const previewFile = writeBytes("uploads", `${stamp}.pdf`, pdf);

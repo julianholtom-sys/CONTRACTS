@@ -7,6 +7,7 @@ import { signingFields } from "./docxFields.js";
 import { renderBlocks } from "./docLayout.js";
 import { PackWriter, brokerLegalName, normalCase, packTheme } from "./packLayout.js";
 import { readBytes } from "./storage.js";
+import { wordFilePdf } from "./wordPreview.js";
 
 export const PAYMENT_MODELS = { paye: "PAYE only", paye_cis: "PAYE and CIS" };
 
@@ -119,8 +120,12 @@ export async function buildWordContract({ envelope, template, entity, issuedOn =
   return { pdf, fields: signingFields(places), reference, title };
 }
 
-/** A Word template as uploaded, in the app's layout with its fields showing (the system legend removed). */
+/**
+ * A Word template as uploaded. The PDF is the document itself, so the thumbnail and Open link match
+ * the file. Signature boxes are still found from the app's layout, which is what a contract is baked as.
+ */
 export async function previewWordTemplate(docxBytes, entity = null) {
   const { pdf, places } = await layOut(fillDocx(docxBytes, { keepTokens: true }), entity, { showFields: true });
-  return { pdf, fields: signingFields(places) };
+  const actual = await wordFilePdf(docxBytes);
+  return { pdf: actual || pdf, fields: signingFields(places) };
 }
