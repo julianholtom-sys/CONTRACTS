@@ -22,8 +22,8 @@ fi
 if command -v fuser >/dev/null 2>&1; then
   fuser -k "${PORT}/tcp" >/dev/null 2>&1 || true
 else
-  # Fallback: kill node src/index.js only
-  ps aux | awk '/node src\/index\.js/ && !/awk/ {print $2}' | while read -r pid; do
+  # Fallback: stop the API only. npm start runs node src/start.js, which loads src/index.js.
+  ps aux | awk '/node src\/(index|start)\.js/ && !/awk/ {print $2}' | while read -r pid; do
     kill "$pid" 2>/dev/null || true
   done
 fi

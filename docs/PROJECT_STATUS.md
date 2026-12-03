@@ -54,7 +54,7 @@ Broker setup is where company details, the front cover, the back cover, and the 
 ### Templates
 
 - **Per broker (items 39 and 49):** each broker has a **3-way lower**, a **3-way higher** and a **4-way** contract, and its own **schedules**. The Templates page has one section per broker; the broker’s page has the same panel under **Contracts and schedules**. **Open / Replace / Delete** per file (same controls as company files), with a **Name in the pack** for each contract. Uploading a PDF scans for Client / Broker / Contractor signature and detail fields, and Supplier (SPV) when that word is on the page. Signing room lists those fields with **Jump to**.
-- **Placeholder:** until a broker’s contract for a type is uploaded, the shared generated placeholder (“Master Services Agreement”, “three-party execution”) is used; it carries Supplier signature and date fields so 4-way contracts bake. No broker contracts are uploaded yet.
+- **Placeholder:** until a broker’s contract for a type is uploaded, the shared generated placeholder (“Master Services Agreement”, “three-party execution”) is used; it carries Supplier signature and date fields so 4-way contracts bake. Both brokers’ 3-way and 4-way contracts and packs are uploaded (items 51 and 53). Schedules are not, so those slots stay empty.
 - Bake refuses a contract when any of its parties has no signature field, and names the party.
 - **Schedules** — **Add schedule** asks for a name and **Used on** (a tick for each of 3-way lower, 3-way higher and 4-way, all ticked to start; at least one), then the PDF. The ticks can be changed later on the schedule. If a schedule needs signing to accept its terms, the same detection and jump-to fields are added.
 
@@ -250,6 +250,10 @@ Rules of the road:
     - Union Payroll, 3-way lower: Terms of Business UN-LS 2.4 and pack `Union_Payroll_DD_Onboarding_Pack_Lower_UN-LS_2.4.docx`.
     - Union Payroll, 3-way higher: Terms of Business UN-HS 1.7 and pack `Union_Payroll_DD_Onboarding_Pack_Higher_UN-HS_1.7.docx`.
     Each contract has a signature field for the contractor, the broker and the client. 4-way contracts and schedules were not in this set, so those slots stay on the placeholder. The Word files are kept in the app database, not in git. A database that already held the November files, including the one on the Windows PC, still has those until these files are uploaded there.
+53. **4-way Word contracts and due diligence packs (3 Dec 2026).** The user supplied a Terms of Business and a Client–Supplier pack for each broker. On this running copy:
+    - E Street Management: Terms of Business ECSM V1.0 and pack `ES_Management_DD_Onboarding_Pack_Client-Supplier_ES-DD-CS_1.0.docx`.
+    - Union Payroll: Terms of Business UN-CS 1.0 and pack `Union_Payroll_DD_Onboarding_Pack_Client-Supplier_DD-CS_1.0.docx`.
+    A 4-way contract now uses that broker’s Word pack, filled in the app like the 3-way packs. The supplier’s saved signature signs the supplier’s director’s certificate when the pack is compiled, and the broker signs Part O. The personal guarantee is signed with that company’s own saved signature, and the guarantor’s name is the signatory’s name. Until a pack is uploaded, a 4-way still uses the app’s own pack. Schedules were not in this set. The Word files stay in the database, not in git.
 
 ## Active git / PR notes
 
@@ -306,7 +310,7 @@ Rules of the road:
 - [x] Broker contracts as Word templates, filled per contract with fee and payment models (item 50).
 - [ ] Parts A–K due diligence pack for 3-way lower and higher, separate from the contract (item 50).
 - [x] 3-way lower and 3-way higher Word contracts and Parts A–K packs for both brokers are the 3 Dec 2026 files (item 51): ELSM V1.5, EHSM V1.5, UN-LS 2.4, UN-HS 1.7.
-- [ ] Upload the 4-way contracts and the schedules for Union Payroll and E Street Management (the placeholder is used until then).
+- [x] 4-way Word contracts and Client–Supplier packs for both brokers (item 53): ECSM V1.0, UN-CS 1.0, ES-DD-CS 1.0, DD-CS 1.0. The broker signs Part O. Schedules are still not uploaded.
 - [x] Staff dates on screen use UK format; PDFs use dd/mm/yyyy.
 - [x] DD pack v7 brief section 1 (item 31).
 - [x] DD pack v7 brief section 2 (item 34): supply chain Part, Companies House identity verification, PEP and adverse media approval, insurance rows, review frequency, worker arrangements, signing gate. 4-way as briefed, plus 3-way without the SPV.

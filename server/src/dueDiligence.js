@@ -527,7 +527,6 @@ export function submitDueDiligence(envelopeId, roleKey, partyId = null) {
 
 const DD_CONSENT =
   "I have checked this due diligence pack and sign its director's certificate.";
-const WORD_PACK_CONSENT = "I have reviewed this due diligence pack and sign its verification and approval (Part K).";
 
 export async function signDueDiligence(envelopeId, {
   partyId,
@@ -710,7 +709,7 @@ export function diligenceSession(partyId) {
     signed: Boolean(state.validatedAt),
     signedAt: state.validatedAt,
     signedName: state.signedName,
-    consent: state.kind === "word" ? WORD_PACK_CONSENT : DD_CONSENT,
+    consent: state.kind === "word" ? `I have reviewed this due diligence pack and sign its verification and approval (Part ${state.approvalPart || "K"}).` : DD_CONSENT,
     kind: state.kind || "app",
   };
   if (session.mode === "upload") {

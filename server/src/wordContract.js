@@ -95,6 +95,8 @@ export async function buildWordContract({ envelope, template, entity, issuedOn =
     client: companyValues(byRole.company),
     contractor: companyValues(byRole.supplier),
     supplier: companyValues(byRole.spv),
+    contractor_guarantor: { name: byRole.supplier?.signer_name || "" },
+    supplier_guarantor: { name: byRole.spv?.signer_name || "" },
     broker: {
       legal_name: brokerName,
       company_number: entity.company_number || "",

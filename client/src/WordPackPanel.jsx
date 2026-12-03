@@ -212,34 +212,58 @@ export default function WordPackPanel({ envelopeId, pack, busy, run }) {
   }
 
   const certificate = pack.certificate;
-  const partK = pack.sections.findIndex((section) => section.key === "K");
+  const supplierCertificate = pack.supplierCertificate;
+  const approvalKey = pack.approvalPart || "K";
+  const approvalAt = pack.sections.findIndex((section) => section.key === approvalKey);
   const certificateCard = (
-    <div className="party-card" key="part-j">
-      <h3 style={{ margin: 0 }}>Part J — Director’s certificate</h3>
-      <p className="meta">
-        Signed with {certificate.name || "the contractor’s signatory"}’s saved signature
-        {certificate.company ? ` (${certificate.position}, ${certificate.company})` : ""} when the pack is compiled.
-        {certificate.recordId ? (
-          <>
-            {" "}
-            <Link to={`/contractors/${certificate.recordId}`}>Open the record</Link>
-          </>
+    <div key="certificates">
+      <div className="party-card">
+        <h3 style={{ margin: 0 }}>{supplierCertificate ? "Contractor’s director’s certificate" : "Part J — Director’s certificate"}</h3>
+        <p className="meta">
+          Signed with {certificate.name || "the contractor’s signatory"}’s saved signature
+          {certificate.company ? ` (${certificate.position}, ${certificate.company})` : ""} when the pack is compiled.
+          {certificate.recordId ? (
+            <>
+              {" "}
+              <Link to={`/contractors/${certificate.recordId}`}>Open the record</Link>
+            </>
+          ) : null}
+        </p>
+        {certificate.officer === false ? (
+          <p className="error">{certificate.name} is not a current officer of {certificate.company} at Companies House.</p>
         ) : null}
-      </p>
-      {certificate.officer === false ? (
-        <p className="error">{certificate.name} is not a current officer of {certificate.company} at Companies House.</p>
+        <label>
+          Date signed
+          <input
+            type="date"
+            value={certificateDate}
+            max={today}
+            disabled={locked || Boolean(busy)}
+            onChange={(e) => setSignedOn(e.target.value)}
+          />
+        </label>
+        {!certificateDate ? <p className="muted">Left blank, it is dated the day the pack is compiled.</p> : null}
+      </div>
+      {supplierCertificate ? (
+        <div className="party-card">
+          <h3 style={{ margin: 0 }}>Supplier’s director’s certificate</h3>
+          <p className="meta">
+            Signed with {supplierCertificate.name || "the supplier’s signatory"}’s saved signature
+            {supplierCertificate.company ? ` (${supplierCertificate.position}, ${supplierCertificate.company})` : ""} on the same date.
+            {supplierCertificate.recordId ? (
+              <>
+                {" "}
+                <Link to={`/suppliers/${supplierCertificate.recordId}`}>Open the record</Link>
+              </>
+            ) : null}
+          </p>
+          {supplierCertificate.officer === false ? (
+            <p className="error">
+              {supplierCertificate.name} is not a current officer of {supplierCertificate.company} at Companies House.
+            </p>
+          ) : null}
+        </div>
       ) : null}
-      <label>
-        Date signed
-        <input
-          type="date"
-          value={certificateDate}
-          max={today}
-          disabled={locked || Boolean(busy)}
-          onChange={(e) => setSignedOn(e.target.value)}
-        />
-      </label>
-      {!certificateDate ? <p className="muted">Left blank, it is dated the day the pack is compiled.</p> : null}
     </div>
   );
 
@@ -247,7 +271,8 @@ export default function WordPackPanel({ envelopeId, pack, busy, run }) {
     <section className="panel" style={{ marginBottom: "1.25rem" }}>
       <h2>Due diligence pack</h2>
       <p className="muted">
-        {pack.template?.file_name ? `${pack.template.file_name}. ` : ""}Fill each Part, compile, then the broker signs Part K.
+        {pack.template?.file_name ? `${pack.template.file_name}. ` : ""}
+        Fill each Part, compile, then the broker signs Part {pack.approvalPart || "K"}.
       </p>
       {pack.validatedAt ? (
         <p className="meta">
@@ -270,7 +295,7 @@ export default function WordPackPanel({ envelopeId, pack, busy, run }) {
           const { done, total } = filled(section);
           const outOfScope = section.blocks.some((block) => !conditionMet(block));
           return [
-            index === partK ? certificateCard : null,
+            index === approvalAt ? certificateCard : null,
             <details key={section.key} className="pack-part">
               <summary>
                 <span>{section.title}</span>
@@ -287,7 +312,7 @@ export default function WordPackPanel({ envelopeId, pack, busy, run }) {
             </details>,
           ];
         })}
-        {partK < 0 ? certificateCard : null}
+        {approvalAt < 0 ? certificateCard : null}
       </div>
 
       {pack.compileBlockers?.length && !pack.compiledAt ? (
