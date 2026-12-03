@@ -40,8 +40,8 @@ export default function Companies() {
       <section className="hero-panel">
         <h1>Brokers</h1>
         <p>
-          Each broker has company details, a front cover, a back cover, and a brand
-          SVG. Those files are applied to the contracts that broker sends.
+          Each broker has company details and a brand SVG. Front and back covers are set
+          on each of that broker’s contracts and due diligence packs.
         </p>
       </section>
       <div className="toolbar">

@@ -993,6 +993,16 @@ textarea:focus {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.cover-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.cover-pair .asset-preview-frame {
+  height: 180px;
+}
+
 .brand-slot {
   border: 1px solid var(--line);
   border-radius: var(--radius);

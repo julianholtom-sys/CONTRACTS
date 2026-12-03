@@ -190,6 +190,15 @@ export const api = {
   },
   deleteBrokerPack: (entityId, type) => request(`/api/brokers/${entityId}/packs/${type}`, { method: "DELETE" }),
   brokerPackFileUrl: (entityId, type) => `/api/brokers/${entityId}/packs/${type}/file`,
+  uploadBrokerCover: (entityId, document, type, side, file) => {
+    const body = new FormData();
+    body.append("file", file);
+    return request(`/api/brokers/${entityId}/covers/${document}/${type}/${side}`, { method: "POST", body });
+  },
+  deleteBrokerCover: (entityId, document, type, side) =>
+    request(`/api/brokers/${entityId}/covers/${document}/${type}/${side}`, { method: "DELETE" }),
+  brokerCoverFileUrl: (entityId, document, type, side) =>
+    `/api/brokers/${entityId}/covers/${document}/${type}/${side}/file`,
   saveWordPack: (id, body) =>
     request(`/api/envelopes/${id}/pack`, {
       method: "PUT",

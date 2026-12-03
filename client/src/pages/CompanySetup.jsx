@@ -231,7 +231,7 @@ export default function CompanySetup() {
         <p>
           {tab === "compliance"
             ? `The compliance company sends the contract and the due diligence pack on behalf of ${form.display_name || "this broker"}.`
-            : "Company details, the front cover, the back cover, and the brand SVG live here. They are applied to every contract this broker sends."}
+            : "Company details and the brand SVG live here. Each contract and each due diligence pack has its own front cover and back cover."}
           {!isNew ? " Company details save as you go." : ""}
         </p>
       </section>
@@ -357,7 +357,7 @@ export default function CompanySetup() {
           }
         />
         {isNew ? (
-          <p className="muted">Saved with the broker. The front cover, back cover, and brand SVG are added on the next screen.</p>
+          <p className="muted">Saved with the broker. The brand SVG is added on the next screen. Covers are set on each contract and pack.</p>
         ) : (
           <button className="btn" type="submit" disabled={busy}>
             {busy ? "Saving…" : "Save signatory"}
@@ -387,52 +387,12 @@ export default function CompanySetup() {
 
       {!isNew ? (
         <section className="panel form-grid" style={{ marginTop: "1rem" }}>
-          <h2>Covers and brand</h2>
+          <h2>Brand</h2>
           <p className="muted">
-            Front cover, back cover, and brand SVG. These are applied when a contract
-            from this broker is prepared. Uploads and deletions save immediately.
+            The brand SVG is used on pages the app lays out. Front and back covers are set on each contract and each
+            due diligence pack. Uploads and deletions save immediately.
           </p>
           <div className="brand-slots">
-            <FileSlot
-              label="Front cover"
-              fileName={detail?.active_pack?.front?.name}
-              mime={detail?.active_pack?.front?.mime}
-              present={Boolean(detail?.active_pack?.front?.id)}
-              previewUrl={
-                detail?.active_pack?.front
-                  ? api.entityAssetUrl(id, detail.active_pack.front.id)
-                  : ""
-              }
-              accept=".pdf,.png,.jpg,.jpeg"
-              busy={busy}
-              uploadLabel="Upload file"
-              onUpload={(file) => onUpload(file, "front_cover")}
-              onDelete={
-                detail?.active_pack?.front
-                  ? () => setPendingAsset({ ...detail.active_pack.front, label: "Front cover" })
-                  : null
-              }
-            />
-            <FileSlot
-              label="Back cover"
-              fileName={detail?.active_pack?.back?.name}
-              mime={detail?.active_pack?.back?.mime}
-              present={Boolean(detail?.active_pack?.back?.id)}
-              previewUrl={
-                detail?.active_pack?.back
-                  ? api.entityAssetUrl(id, detail.active_pack.back.id)
-                  : ""
-              }
-              accept=".pdf,.png,.jpg,.jpeg"
-              busy={busy}
-              uploadLabel="Upload file"
-              onUpload={(file) => onUpload(file, "back_cover")}
-              onDelete={
-                detail?.active_pack?.back
-                  ? () => setPendingAsset({ ...detail.active_pack.back, label: "Back cover" })
-                  : null
-              }
-            />
             <FileSlot
               label="Brand SVG"
               fileName={detail?.active_pack?.logo?.name}

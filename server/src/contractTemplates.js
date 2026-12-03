@@ -1,3 +1,4 @@
+import { coverMap } from "./documentCovers.js";
 import { db, newId, now } from "./db.js";
 import { getMasterTemplate } from "./bake.js";
 import { applyAppendixPdfFields, applyMasterPdfFields, listAppendixFields, replaceTemplateFields } from "./documentFields.js";
@@ -128,6 +129,7 @@ export function brokerContracts(entityId) {
     schedules: brokerSchedules(entityId).map(scheduleView),
     pack_types: PACK_TYPES,
     packs: Object.fromEntries(PACK_TYPES.map((type) => [type, packTemplateView(packTemplateFor(entityId, type))])),
+    covers: coverMap(entityId),
   };
 }
 

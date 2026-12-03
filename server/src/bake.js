@@ -14,6 +14,7 @@ import { appendEvent } from "./events.js";
 import { readBytes, writeBytes } from "./storage.js";
 import { snapshotEnvelopeFields, envelopePlacedFields, prefillPartyFields } from "./documentFields.js";
 import { PARTY_LABELS } from "./parties.js";
+import { appendPdf, contractCoverValues, filledCoverPdf } from "./documentCovers.js";
 import { buildWordContract } from "./wordContract.js";
 
 async function loadOrCreateSourcePdf(template) {
@@ -341,8 +342,20 @@ export async function bakeEnvelope(envelopeId, { actor = "system", issuedOn = nu
           ],
       fill: coverFill,
     };
-    const frontDoc = await pdfFromAsset(brand.front);
-    if (frontDoc) {
+    const byRole = Object.fromEntries(parties.map((party) => [party.role_key, party]));
+    const ownFront = word
+      ? await filledCoverPdf(
+          entity.id,
+          "contract",
+          template.contract_type,
+          "front",
+          contractCoverValues(envelope, entity, byRole, issuedOn)
+        )
+      : null;
+    const frontDoc = word || ownFront ? null : await pdfFromAsset(brand.front);
+    if (ownFront) {
+      await appendPdf(bakedDoc, ownFront);
+    } else if (frontDoc) {
       const branded = await addBrandedCover(bakedDoc, brand.front, { font, bold, theme }, cover);
       const indices = frontDoc.getPageIndices().slice(branded ? 1 : 0);
       const pages = await bakedDoc.copyPages(frontDoc, indices);
@@ -430,7 +443,18 @@ export async function bakeEnvelope(envelopeId, { actor = "system", issuedOn = nu
       }
     }
 
-    if (brand.back) {
+    const ownBack = word
+      ? await filledCoverPdf(
+          entity.id,
+          "contract",
+          template.contract_type,
+          "back",
+          contractCoverValues(envelope, entity, byRole, issuedOn)
+        )
+      : null;
+    if (ownBack) {
+      await appendPdf(bakedDoc, ownBack);
+    } else if (!word && brand.back) {
       await addBrandedBackCover(
         bakedDoc,
         brand.back,

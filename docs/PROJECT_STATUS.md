@@ -254,6 +254,7 @@ Rules of the road:
     - E Street Management: Terms of Business ECSM V1.0 and pack `ES_Management_DD_Onboarding_Pack_Client-Supplier_ES-DD-CS_1.0.docx`.
     - Union Payroll: Terms of Business UN-CS 1.0 and pack `Union_Payroll_DD_Onboarding_Pack_Client-Supplier_DD-CS_1.0.docx`.
     A 4-way contract now uses that broker’s Word pack, filled in the app like the 3-way packs. The supplier’s saved signature signs the supplier’s director’s certificate when the pack is compiled, and the broker signs Part O. The personal guarantee is signed with that company’s own saved signature, and the guarantor’s name is the signatory’s name. Until a pack is uploaded, a 4-way still uses the app’s own pack. Schedules were not in this set. The Word files stay in the database, not in git.
+55. **Front and back covers for each contract and pack (3 Dec 2026).** The user supplied standalone covers. Each is assigned to that broker, document and contract type: E Street has a front and a back for the 3-way lower, 3-way higher and 4-way contract, and the same for each pack (ELSM V1.5, EHSM V1.5, ECSM V1.0, ES-DD-LS 1.2, ES-DD-HS 1.2, ES-DD-CS 1.0). Union Payroll has a front for each of those six, and one back cover used on every Union document. The earlier single generated front and back on each broker are not used. The thumbnail is the cover itself. When a contract or pack is issued, that cover is filled from the records.
 54. **Thumbnails are the uploaded document (3 Dec 2026).** The broker page and the Templates page were showing the app’s own layout of the Word body, so E Street and Union Payroll opened on the same “Terms of Business” parties page. The thumbnail and the Open link now show the Word file itself, drawn by LibreOffice when `soffice` is installed. The issued contract is still the app’s layout, so the signature boxes stay where the app places them. Without LibreOffice the thumbnail stays the app’s layout. The previews already stored for both brokers’ 3-way and 4-way contracts and packs were redrawn from the files in the database.
 
 ## Active git / PR notes
@@ -313,6 +314,7 @@ Rules of the road:
 - [x] 3-way lower and 3-way higher Word contracts and Parts A–K packs for both brokers are the 3 Dec 2026 files (item 51): ELSM V1.5, EHSM V1.5, UN-LS 2.4, UN-HS 1.7.
 - [x] 4-way Word contracts and Client–Supplier packs for both brokers (item 53): ECSM V1.0, UN-CS 1.0, ES-DD-CS 1.0, DD-CS 1.0. The broker signs Part O. Schedules are still not uploaded.
 - [x] Thumbnails and Open links show the uploaded Word document (item 54). The issued contract stays the app’s layout.
+- [x] Standalone front and back covers assigned per contract and pack (item 55). The earlier single generated covers are not used.
 - [x] Staff dates on screen use UK format; PDFs use dd/mm/yyyy.
 - [x] DD pack v7 brief section 1 (item 31).
 - [x] DD pack v7 brief section 2 (item 34): supply chain Part, Companies House identity verification, PEP and adverse media approval, insurance rows, review frequency, worker arrangements, signing gate. 4-way as briefed, plus 3-way without the SPV.
