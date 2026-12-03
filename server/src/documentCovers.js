@@ -17,15 +17,21 @@ function assertKey(document, contractType, side) {
 }
 
 export function coverRow(entityId, document, contractType, side) {
-  return (
+  const exact =
     db
       .prepare(
         `SELECT * FROM document_covers
          WHERE entity_id = ? AND document = ? AND contract_type = ? AND side = ? AND is_active = 1
          ORDER BY created_at DESC LIMIT 1`
       )
-      .get(entityId, document, contractType, side) || null
-  );
+      .get(entityId, document, contractType, side) || null;
+  if (exact || side !== "back") return exact;
+  // One back cover used on every document, stored once.
+  const backs = db
+    .prepare("SELECT * FROM document_covers WHERE entity_id = ? AND side = 'back' AND is_active = 1 ORDER BY created_at")
+    .all(entityId);
+  const names = new Set(backs.map((row) => row.file_name));
+  return names.size === 1 ? backs[0] : null;
 }
 
 export function coverView(row) {
