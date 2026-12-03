@@ -995,9 +995,16 @@ textarea:focus {
 
 .cover-pair {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.75rem;
   min-width: 0;
+  width: 100%;
+}
+
+.cover-pair > .brand-slot {
+  padding: 0.65rem;
+  width: 100%;
+  max-width: 100%;
 }
 
 .brand-slot {
