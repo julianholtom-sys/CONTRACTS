@@ -30,6 +30,7 @@ import { ensureSeed, ensureSigningEvidence } from "./seed.js";
 import { isPublicApi, login, logout, userFromRequest } from "./auth.js";
 import { lookupCompany } from "./companiesHouse.js";
 import { localDay } from "./ddChecks.js";
+import { coverRow, coverView, deleteDocumentCover, saveDocumentCover } from "./documentCovers.js";
 import { missingEngagement, storedFee, storedPaymentModels, wordContractNeeds } from "./wordContract.js";
 import {
   deletePackTemplate,
@@ -287,12 +288,18 @@ function getEnvelopeBundle(id) {
   });
   const appendixIds = parseJson(envelope.appendix_ids_json, []);
   const appendices = listAppendices({ ids: appendixIds });
-  const front = envelope.front_cover_id
-    ? db.prepare("SELECT * FROM entity_assets WHERE id = ?").get(envelope.front_cover_id)
-    : brand.front;
-  const back = envelope.back_cover_id
-    ? db.prepare("SELECT * FROM entity_assets WHERE id = ?").get(envelope.back_cover_id)
-    : brand.back;
+  const assignedFront = coverView(coverRow(envelope.entity_id, "contract", envelope.contract_type, "front"));
+  const assignedBack = coverView(coverRow(envelope.entity_id, "contract", envelope.contract_type, "back"));
+  const front = assignedFront
+    ? { id: assignedFront.id, name: assignedFront.file_name }
+    : envelope.front_cover_id
+      ? db.prepare("SELECT * FROM entity_assets WHERE id = ?").get(envelope.front_cover_id)
+      : brand.front;
+  const back = assignedBack
+    ? { id: assignedBack.id, name: assignedBack.file_name }
+    : envelope.back_cover_id
+      ? db.prepare("SELECT * FROM entity_assets WHERE id = ?").get(envelope.back_cover_id)
+      : brand.back;
   const logo = envelope.logo_asset_id
     ? db.prepare("SELECT * FROM entity_assets WHERE id = ?").get(envelope.logo_asset_id)
     : brand.logo;
@@ -1106,6 +1113,31 @@ app.get("/api/brokers/:entityId/packs/:type/file", (req, res) => {
 app.delete("/api/brokers/:entityId/packs/:type", (req, res) => {
   deletePackTemplate(req.params.entityId, req.params.type);
   res.status(204).end();
+});
+
+app.post("/api/brokers/:entityId/covers/:document/:type/:side", upload.single("file"), async (req, res) => {
+  try {
+    const entity = db.prepare("SELECT id FROM entities WHERE id = ?").get(req.params.entityId);
+    if (!entity) return res.status(404).json({ error: "Broker not found" });
+    res.json(await saveDocumentCover(req.params.entityId, req.params.document, req.params.type, req.params.side, req.file));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.get("/api/brokers/:entityId/covers/:document/:type/:side/file", (req, res) => {
+  const cover = coverRow(req.params.entityId, req.params.document, req.params.type, req.params.side);
+  if (!cover?.preview_ref) return res.status(404).json({ error: "No cover uploaded" });
+  sendStoredPdf(res, cover.preview_ref, String(cover.file_name || "Cover.docx").replace(/\.docx$/i, ".pdf"));
+});
+
+app.delete("/api/brokers/:entityId/covers/:document/:type/:side", (req, res) => {
+  try {
+    deleteDocumentCover(req.params.entityId, req.params.document, req.params.type, req.params.side);
+    res.status(204).end();
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 app.put("/api/envelopes/:id/pack", (req, res) => {

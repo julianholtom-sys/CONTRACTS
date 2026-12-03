@@ -10,10 +10,9 @@ import { docxBlocks } from "./docxContent.js";
 import { docxOutline, docxTokens, fillDocx, isWordFile } from "./docxTemplate.js";
 import { renderBlocks } from "./docLayout.js";
 import { contractPartyDetails } from "./documentFields.js";
+import { appendPdf, filledCoverPdf, packCoverValues } from "./documentCovers.js";
 import {
   PackWriter,
-  addBrandedBackCover,
-  addBrandedCover,
   addPlainCover,
   brokerLegalName,
   drawFrame,
@@ -737,7 +736,15 @@ async function buildPackPdf(envelope, filledDocx, { byRole, annexes, contractorS
       ],
     },
   };
-  if (!(await addBrandedCover(out, brand.front, fonts, cover))) addPlainCover(out, fonts, cover, logo);
+  const ownFront = await filledCoverPdf(
+    envelope.entity_id,
+    "pack",
+    envelope.contract_type,
+    "front",
+    packCoverValues(envelope, entity, byRole, generatedOn)
+  );
+  if (ownFront) await appendPdf(out, ownFront);
+  else addPlainCover(out, fonts, cover, logo);
 
   const bodyStart = out.getPageCount();
   const writer = new PackWriter(out, fonts);
@@ -757,13 +764,14 @@ async function buildPackPdf(envelope, filledDocx, { byRole, annexes, contractorS
   for (let index = bodyStart; index < bodyEnd; index += 1) {
     drawFrame(out.getPage(index), { pageNumber: index + 1, theme: fonts.theme, font: fonts.font, bold: fonts.bold, logo, wordmark, footer });
   }
-  await addBrandedBackCover(
-    out,
-    brand.back,
-    fonts,
-    { name: brokerLegal, companyNumber: entity.company_number || "", registeredOffice: entity.registered_office || "" },
-    cover.fill
+  const ownBack = await filledCoverPdf(
+    envelope.entity_id,
+    "pack",
+    envelope.contract_type,
+    "back",
+    packCoverValues(envelope, entity, byRole, generatedOn)
   );
+  if (ownBack) await appendPdf(out, ownBack);
   return { bytes: Buffer.from(await out.save()), places: places.filter((place) => BROKER_FIELDS.test(place.token)) };
 }
 

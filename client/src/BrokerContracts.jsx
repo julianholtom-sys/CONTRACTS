@@ -42,7 +42,8 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
   async function confirmDelete() {
     if (!pending) return;
     await run("delete", async () => {
-      if (pending.pack) await api.deleteBrokerPack(entityId, pending.pack);
+      if (pending.cover) await api.deleteBrokerCover(entityId, pending.cover.document, pending.cover.type, pending.cover.side);
+      else if (pending.pack) await api.deleteBrokerPack(entityId, pending.pack);
       else if (pending.type) await api.deleteBrokerContract(entityId, pending.type);
       else await api.deleteAppendix(pending.id);
       setPending(null);
@@ -64,8 +65,9 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
     <section className="panel form-grid">
       <h2>{heading}</h2>
       <p className="muted">
-        One PDF or Word file for each contract type. A Word contract is filled from the records for each contract.
-        Schedules are ticked when a contract is created. Signing fields are found in each file.
+        One PDF or Word file for each contract type, with that type’s own front cover and back cover. A Word contract is
+        filled from the records for each contract. Schedules are ticked when a contract is created. Signing fields are
+        found in each file.
       </p>
       {error ? <p className="error">{error}</p> : null}
       <div className="brand-slots template-slots">
@@ -85,6 +87,18 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
               )
             }
             onRename={(name) => run(`name-${type.key}`, () => api.updateBrokerContract(entityId, type.key, { name }))}
+            entityId={entityId}
+            typeKey={type.key}
+            covers={data.covers?.contract?.[type.key]}
+            onUploadCover={(side, file) =>
+              run(`cover-contract-${type.key}-${side}`, () => api.uploadBrokerCover(entityId, "contract", type.key, side, file))
+            }
+            onDeleteCover={(side) =>
+              setPending({
+                cover: { document: "contract", type: type.key, side },
+                name: `${brokerName}’s ${type.label} contract ${side} cover`,
+              })
+            }
             onDelete={() => setPending({ type: type.key, name: `${brokerName}’s ${type.label} contract` })}
           />
         ))}
@@ -92,8 +106,8 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
 
       <h3 style={{ margin: 0 }}>Due diligence packs</h3>
       <p className="muted">
-        A Word pack for each contract type, filled on the contract and laid out with this broker’s covers. Until one is
-        uploaded, that type uses the app’s own pack.
+        A Word pack for each contract type, filled on the contract, with that type’s own front cover and back cover.
+        Until one is uploaded, that type uses the app’s own pack.
       </p>
       <div className="brand-slots template-slots">
         {(data.pack_types || []).map((key) => {
@@ -113,7 +127,24 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
               emptyText="Not uploaded. These contracts use the app’s own pack until it is."
               onUpload={(file) => run(`pack-${key}`, () => api.uploadBrokerPack(entityId, key, file))}
               onDelete={pack ? () => setPending({ pack: key, name: `${brokerName}’s ${type?.label || key} pack` }) : null}
-            />
+            >
+              <CoverPair
+                entityId={entityId}
+                document="pack"
+                type={key}
+                covers={data.covers?.pack?.[key]}
+                busy={Boolean(busy)}
+                onUpload={(side, file) =>
+                  run(`cover-pack-${key}-${side}`, () => api.uploadBrokerCover(entityId, "pack", key, side, file))
+                }
+                onDelete={(side) =>
+                  setPending({
+                    cover: { document: "pack", type: key, side },
+                    name: `${brokerName}’s ${type?.label || key} pack ${side} cover`,
+                  })
+                }
+              />
+            </FileSlot>
           );
         })}
       </div>
@@ -182,7 +213,9 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
         <ConfirmDialog
           title="Are you sure?"
           message={
-            pending.pack
+            pending.cover
+              ? `Delete ${pending.name}? A new one can be uploaded in its place.`
+              : pending.pack
               ? `Delete ${pending.name}? New contracts of this type will use the app’s own pack. Packs already started keep theirs.`
               : pending.type
               ? `Delete ${pending.name}? ${
@@ -190,7 +223,9 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
                 } Existing contracts stay on file.`
               : `Delete ${pending.name}? Existing contracts stay on file.`
           }
-          confirmLabel={pending.pack ? "Yes, delete pack" : pending.type ? "Yes, delete contract" : "Yes, delete schedule"}
+          confirmLabel={
+            pending.cover ? "Yes, delete cover" : pending.pack ? "Yes, delete pack" : pending.type ? "Yes, delete contract" : "Yes, delete schedule"
+          }
           busy={Boolean(busy)}
           onCancel={() => (busy ? null : setPending(null))}
           onConfirm={confirmDelete}
@@ -200,7 +235,7 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
   );
 }
 
-function MasterSlot({ label, master, placeholder, fileUrl, busy, onUpload, onRename, onDelete }) {
+function MasterSlot({ label, master, placeholder, fileUrl, busy, covers, onUpload, onRename, onUploadCover, onDeleteCover, onDelete, entityId, typeKey }) {
   const [name, setName] = useState(master?.name || "");
 
   useEffect(() => {
@@ -241,7 +276,42 @@ function MasterSlot({ label, master, placeholder, fileUrl, busy, onUpload, onRen
           <FieldList fields={master.fields} roles={master.roles} empty="No signing fields found. Replace the PDF to try again." />
         </>
       ) : null}
+      <CoverPair
+        entityId={entityId}
+        document="contract"
+        type={typeKey}
+        covers={covers}
+        busy={busy}
+        onUpload={onUploadCover}
+        onDelete={onDeleteCover}
+      />
     </FileSlot>
+  );
+}
+
+function CoverPair({ entityId, document, type, covers, busy, onUpload, onDelete }) {
+  return (
+    <div className="cover-pair">
+      {["front", "back"].map((side) => {
+        const cover = covers?.[side];
+        return (
+          <FileSlot
+            key={side}
+            label={side === "front" ? "Front cover" : "Back cover"}
+            fileName={cover?.file_name}
+            mime="application/pdf"
+            present={Boolean(cover)}
+            previewUrl={cover ? api.brokerCoverFileUrl(entityId, document, type, side) : ""}
+            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            busy={busy}
+            uploadLabel="Upload Word"
+            emptyText="No cover yet."
+            onUpload={(file) => onUpload(side, file)}
+            onDelete={cover ? () => onDelete(side) : null}
+          />
+        );
+      })}
+    </div>
   );
 }
 
