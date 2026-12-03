@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api.js";
+import ConfirmDialog from "../ConfirmDialog.jsx";
 import { EngagementFields } from "../EngagementFields.jsx";
 import SaveProgressBar from "../SaveProgressBar.jsx";
 import WordPackPanel from "../WordPackPanel.jsx";
@@ -15,6 +16,7 @@ export default function EnvelopeDetail() {
   const [checks, setChecks] = useState({});
   const [pepDraft, setPepDraft] = useState({});
   const [signingDates, setSigningDates] = useState({});
+  const [pendingVoid, setPendingVoid] = useState(false);
   const savedDates = useRef({});
 
   async function reload() {
@@ -190,13 +192,27 @@ export default function EnvelopeDetail() {
           className="btn danger"
           type="button"
           disabled={busy || ["completed", "declined", "voided", "expired"].includes(envelope.status)}
-          onClick={() =>
-            run("void", () => api.voidEnvelope(id, "Voided from staff console"))
-          }
+          onClick={() => setPendingVoid(true)}
         >
           Void
         </button>
       </div>
+      {pendingVoid ? (
+        <ConfirmDialog
+          title="Are you sure?"
+          message="Void this contract? It will not be sent, and the parties will not be asked to sign."
+          confirmLabel="Yes, void"
+          busy={busy === "void"}
+          busyLabel="Voiding…"
+          onCancel={() => (busy ? null : setPendingVoid(false))}
+          onConfirm={() =>
+            run("void", async () => {
+              await api.voidEnvelope(id, "Voided from staff console");
+              setPendingVoid(false);
+            })
+          }
+        />
+      ) : null}
       {envelope.contract_needs?.length ? (
         <ContractTerms envelope={envelope} busy={Boolean(busy)} onSave={(body) => run("terms", () => api.saveEngagement(id, body))} />
       ) : null}
