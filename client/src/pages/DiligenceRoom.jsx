@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api.js";
+import ConfirmDialog from "../ConfirmDialog.jsx";
 import SignaturePad from "../SignaturePad.jsx";
 
 export default function DiligenceRoom() {
@@ -13,6 +14,7 @@ export default function DiligenceRoom() {
   const [signature, setSignature] = useState(null);
   const [consent, setConsent] = useState(false);
   const [useSaved, setUseSaved] = useState(true);
+  const [pendingChange, setPendingChange] = useState(null);
 
   async function reload() {
     setSession(await api.diligenceSession(token));
@@ -236,7 +238,7 @@ export default function DiligenceRoom() {
                   <button
                     type="button"
                     className="btn secondary"
-                    onClick={() => run(`drop-${change.id}`, () => api.removePartyNameChange(token, change.id))}
+                    onClick={() => setPendingChange(change)}
                   >
                     Remove change
                   </button>
@@ -294,6 +296,23 @@ export default function DiligenceRoom() {
           )}
         </section>
       )}
+      {pendingChange ? (
+        <ConfirmDialog
+          title="Are you sure?"
+          message={`Remove ${pendingChange.label || "this name change"}?`}
+          confirmLabel="Yes, remove"
+          busy={Boolean(busy)}
+          busyLabel="Removing…"
+          onCancel={() => (busy ? null : setPendingChange(null))}
+          onConfirm={() =>
+            run(`drop-${pendingChange.id}`, async () => {
+              const next = await api.removePartyNameChange(token, pendingChange.id);
+              setPendingChange(null);
+              return next;
+            })
+          }
+        />
+      ) : null}
     </div>
   );
 }

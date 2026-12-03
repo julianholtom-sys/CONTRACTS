@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "./api.js";
+import ConfirmDialog from "./ConfirmDialog.jsx";
 import SaveProgressBar from "./SaveProgressBar.jsx";
 
 const ROW_NAMES = { directors: "Director", pscs: "PSC", paye_schemes: "PAYE scheme" };
@@ -36,6 +37,7 @@ export default function WordPackPanel({ envelopeId, pack, busy, run }) {
   const [values, setValues] = useState({});
   const [counts, setCounts] = useState({});
   const [signedOn, setSignedOn] = useState(null);
+  const [pending, setPending] = useState(null);
   const locked = pack.locked;
   const today = localToday();
 
@@ -80,7 +82,12 @@ export default function WordPackPanel({ envelopeId, pack, busy, run }) {
     onChange: (value) => setValue(key, value),
     files: pack.files[key] || [],
     onUpload: (file) => run(`pack-file-${key}`, () => api.uploadWordPackFile(envelopeId, key, file)),
-    onRemove: (fileId) => run(`pack-file-${key}`, () => api.deleteWordPackFile(envelopeId, fileId)),
+    onRemove: (file) =>
+      setPending({
+        kind: "file",
+        id: file.id,
+        name: file.original_name || file.label || "this file",
+      }),
     envelopeId,
     fromRecords: pack.fromRecords.includes(key),
   });
@@ -135,7 +142,7 @@ export default function WordPackPanel({ envelopeId, pack, busy, run }) {
             type="button"
             className="btn secondary"
             disabled={disabled}
-            onClick={() => setCounts((current) => ({ ...current, [group]: count - 1 }))}
+            onClick={() => setPending({ kind: "row", group, count, noun })}
           >
             Remove {noun.toLowerCase()} {count}
           </button>
@@ -377,6 +384,26 @@ export default function WordPackPanel({ envelopeId, pack, busy, run }) {
           : "Send stays unavailable until the broker has signed this pack. Any change after compiling means compiling again."}
       </p>
       {!locked ? <SaveProgressBar dirty={dirty} saving={busy === "pack-save"} onSave={() => run("pack-save", save)} /> : null}
+      {pending ? (
+        <ConfirmDialog
+          title="Are you sure?"
+          message={
+            pending.kind === "file"
+              ? `Delete ${pending.name}? It will leave this pack.`
+              : `Remove ${pending.noun.toLowerCase()} ${pending.count}?`
+          }
+          confirmLabel={pending.kind === "file" ? "Yes, delete" : "Yes, remove"}
+          busy={pending.kind === "file" && Boolean(busy)}
+          busyLabel="Deleting…"
+          onCancel={() => (busy ? null : setPending(null))}
+          onConfirm={() => {
+            const item = pending;
+            setPending(null);
+            if (item.kind === "file") run(`pack-file-${item.id}`, () => api.deleteWordPackFile(envelopeId, item.id));
+            else setCounts((current) => ({ ...current, [item.group]: item.count - 1 }));
+          }}
+        />
+      ) : null}
     </section>
   );
 }
@@ -483,7 +510,7 @@ function PackFiles({ className, label, files, disabled, onUpload, onRemove, enve
             {disabled ? null : (
               <>
                 {" "}
-                <button type="button" className="link-button" onClick={() => onRemove(file.id)}>
+                <button type="button" className="link-button" onClick={() => onRemove(file)}>
                   Remove
                 </button>
               </>
