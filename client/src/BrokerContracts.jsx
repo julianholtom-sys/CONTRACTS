@@ -263,18 +263,14 @@ function MasterSlot({ label, master, placeholder, fileUrl, busy, covers, onUploa
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Master Services Agreement" />
       </label>
       {master ? (
-        <>
-          <button
-            className="btn secondary"
-            type="button"
-            disabled={busy || !name.trim() || name.trim() === master.name}
-            onClick={() => onRename(name.trim())}
-          >
-            Save name
-          </button>
-          {master.is_word ? <p className="meta">Word contract, filled for each contract</p> : null}
-          <FieldList fields={master.fields} roles={master.roles} empty="No signing fields found. Replace the PDF to try again." />
-        </>
+        <button
+          className="btn secondary"
+          type="button"
+          disabled={busy || !name.trim() || name.trim() === master.name}
+          onClick={() => onRename(name.trim())}
+        >
+          Save name
+        </button>
       ) : null}
       <CoverPair
         entityId={entityId}
