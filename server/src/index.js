@@ -229,6 +229,7 @@ function sendStoredPdf(res, storageRef, filename) {
   const bytes = readBytes(ref);
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `inline; filename="${filename || fileNameFromRef(ref)}"`);
+  res.setHeader("Cache-Control", "no-store");
   res.send(bytes);
 }
 
