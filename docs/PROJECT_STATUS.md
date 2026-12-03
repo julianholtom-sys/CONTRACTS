@@ -250,6 +250,7 @@ Rules of the road:
     - Union Payroll, 3-way lower: Terms of Business UN-LS 2.4 and pack `Union_Payroll_DD_Onboarding_Pack_Lower_UN-LS_2.4.docx`.
     - Union Payroll, 3-way higher: Terms of Business UN-HS 1.7 and pack `Union_Payroll_DD_Onboarding_Pack_Higher_UN-HS_1.7.docx`.
     Each contract has a signature field for the contractor, the broker and the client. 4-way contracts and schedules were not in this set, so those slots stay on the placeholder. The Word files are kept in the app database, not in git. A database that already held the November files, including the one on the Windows PC, still has those until these files are uploaded there.
+52. **Compliance company on this running copy (3 Dec 2026).** This environment’s database holds Certus Check: from address `info@certus-check.com`, the intro opening “I’m Marcus Jameson, Compliance & Contracts Manager of {{compliance_name}} on behalf of {{broker_name}}”, and `{{other_parties}}` in the following line. The signature is plain text (Marcus Jameson, Compliance & Contracts Manager, Certus Check, that email, 0333 050 9022, 100 Barbirolli Square, Manchester, M2 3AB). There is still no Companies House number and no registered office. The mailbox login and the formatted Gmail signature stay on the Windows database and are not in git.
 53. **4-way Word contracts and due diligence packs (3 Dec 2026).** The user supplied a Terms of Business and a Client–Supplier pack for each broker. On this running copy:
     - E Street Management: Terms of Business ECSM V1.0 and pack `ES_Management_DD_Onboarding_Pack_Client-Supplier_ES-DD-CS_1.0.docx`.
     - Union Payroll: Terms of Business UN-CS 1.0 and pack `Union_Payroll_DD_Onboarding_Pack_Client-Supplier_DD-CS_1.0.docx`.
@@ -264,7 +265,7 @@ Rules of the road:
 - Desktop clone path in this session: `C:\Users\jahwo\Documents\Attest` (empty `Documents\Attext` folder is not the repo). Also cloned at `C:\Users\Shadow\Documents\Attest`.
 - Superseded feature branches (safe to ignore / close after merge): PR **#5**, PR **#4**, and historical `cursor/medialaunch-brand-ui-59a8`.
 - On a work PC: `git checkout main && git pull origin main`.
-- **Live copy is GitHub `main`** (`origin` = `github.com/julianholtom-sys/CONTRACTS`), user decision 2026-11-25. `.cursor/rules/central-backup.mdc` says so: pull before editing, commit and push `main` after each meaningful change. The Cursor-hosted repo `origin.cursor.com/julian-holtom/attest` (remote `cursor`) is retired at commit f5ec4f1 (19 Oct 2026); it was never a mirror, and pushing there needs the origin CLI, which does not run on native Windows. Do not push there unless asked.
+- **Live copy is GitHub `main`** (`origin` = `github.com/julianholtom-sys/CONTRACTS`), user decision 2026-11-25. On 3 Dec 2026 `main` includes the 4-way Word contracts and packs, the Word thumbnails, the front and back covers, and the template layout. The database and uploaded files stay out of git. `.cursor/rules/central-backup.mdc` says so: pull before editing, commit and push `main` after each meaningful change. The Cursor-hosted repo `origin.cursor.com/julian-holtom/attest` (remote `cursor`) is retired at commit f5ec4f1 (19 Oct 2026); it was never a mirror, and pushing there needs the origin CLI, which does not run on native Windows. Do not push there unless asked.
 
 ## Runtime snapshot (this environment)
 
@@ -312,6 +313,7 @@ Rules of the road:
 - [x] Broker contracts as Word templates, filled per contract with fee and payment models (item 50).
 - [ ] Parts A–K due diligence pack for 3-way lower and higher, separate from the contract (item 50).
 - [x] 3-way lower and 3-way higher Word contracts and Parts A–K packs for both brokers are the 3 Dec 2026 files (item 51): ELSM V1.5, EHSM V1.5, UN-LS 2.4, UN-HS 1.7.
+- [x] This running copy’s compliance company is Certus Check, with the recorded intro line and the published contact details (item 52). The mailbox password and the formatted Gmail signature remain only on the Windows database.
 - [x] 4-way Word contracts and Client–Supplier packs for both brokers (item 53): ECSM V1.0, UN-CS 1.0, ES-DD-CS 1.0, DD-CS 1.0. The broker signs Part O. Schedules are still not uploaded.
 - [x] Thumbnails and Open links show the uploaded Word document (item 54). The issued contract stays the app’s layout.
 - [x] Standalone front and back covers assigned per contract and pack (item 55). One current contract per type. Union’s back cover is stored once.
