@@ -995,12 +995,9 @@ textarea:focus {
 
 .cover-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
-}
-
-.cover-pair .asset-preview-frame {
-  height: 180px;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  min-width: 0;
 }
 
 .brand-slot {
@@ -1010,6 +1007,8 @@ textarea:focus {
   display: grid;
   gap: 0.7rem;
   align-content: start;
+  min-width: 0;
+  overflow: hidden;
   background: rgba(255, 255, 255, 0.7);
 }
 
@@ -1043,6 +1042,12 @@ textarea:focus {
   align-items: center;
   justify-content: space-between;
   gap: 0.45rem;
+  min-width: 0;
+}
+
+.brand-slot-filemeta .meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .brand-slot-filemeta .btn {
@@ -1114,11 +1119,25 @@ textarea:focus {
   background: rgba(255, 255, 255, 0.65);
 }
 
-.asset-preview-frame {
-  width: 100%;
+.preview-clip {
   height: 240px;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 6px;
+  background: #fff;
+  min-width: 0;
+  contain: paint;
+}
+
+.cover-pair .preview-clip {
+  height: 200px;
+}
+
+.asset-preview-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
   background: #fff;
 }
 
@@ -1134,7 +1153,8 @@ textarea:focus {
 }
 
 @media (max-width: 900px) {
-  .brand-slots {
+  .brand-slots,
+  .brand-slots.template-slots {
     grid-template-columns: 1fr;
   }
 }
