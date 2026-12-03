@@ -153,20 +153,6 @@ export const api = {
   },
   listTemplates: () => request("/api/templates"),
   getTemplate: (id) => request(`/api/templates/${id}`),
-  getMasterTemplate: () => request("/api/templates/master"),
-  updateMasterTemplate: (body) =>
-    request("/api/templates/master", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }),
-  uploadMasterTemplate: (file, { name, description } = {}) => {
-    const body = new FormData();
-    if (name) body.append("name", name);
-    if (description) body.append("description", description);
-    body.append("file", file);
-    return request("/api/templates/master/file", { method: "POST", body });
-  },
   brokerContracts: (entityId) => request(`/api/brokers/${entityId}/contracts`),
   uploadBrokerContract: (entityId, type, file, { name } = {}) => {
     const body = new FormData();
@@ -232,8 +218,6 @@ export const api = {
     return request(`/api/appendices/${id}/file`, { method: "POST", body });
   },
   deleteAppendix: (id) => request(`/api/appendices/${id}`, { method: "DELETE" }),
-  deleteMasterTemplate: () => request("/api/templates/master", { method: "DELETE" }),
-  masterFileUrl: () => "/api/templates/master/file",
   appendixFileUrl: (id) => `/api/appendices/${id}/file`,
   verifyDomainDns: (id) =>
     request(`/api/entities/${id}/verify/dns`, { method: "POST" }),
