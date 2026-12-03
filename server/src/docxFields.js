@@ -1,4 +1,13 @@
-const ROLE_KEYS = { client: "company", contractor: "supplier", broker: "agency", supplier: "spv", spv: "spv" };
+const ROLE_KEYS = {
+  client: "company",
+  contractor: "supplier",
+  broker: "agency",
+  supplier: "spv",
+  spv: "spv",
+  // The guarantor is that company's own signatory, so the saved signature signs the guarantee too.
+  contractor_guarantor: "supplier",
+  supplier_guarantor: "spv",
+};
 const SIZES = { signature: { w: 190, h: 34, drop: 5 }, date: { w: 110, h: 16, drop: 4 }, text: { w: 230, h: 16, drop: 4 } };
 const LABELS = { signature: "Signature", date: "Date", name: "Name", position: "Position" };
 

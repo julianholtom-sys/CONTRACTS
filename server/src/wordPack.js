@@ -28,12 +28,13 @@ import { readBytes, writeBase64Png, writeBytes } from "./storage.js";
 import { paymentModelsLabel } from "./wordContract.js";
 
 /*
- * A broker's own due diligence pack (Parts A–K, a Word template) on 3-way lower and higher contracts.
+ * A broker's own due diligence pack, a Word template, on 3-way lower, 3-way higher and 4-way contracts.
  * Staff fill it in the app from a form built from the template; nobody is emailed. The contractor's
- * saved signature signs Part J when the pack is compiled, and the broker signs Part K.
+ * saved signature signs the director's certificate when the pack is compiled (and the supplier's, on a
+ * 4-way pack that asks for it). The broker signs the verification and approval.
  */
 
-export const PACK_TYPES = ["three_lower", "three_higher"];
+export const PACK_TYPES = ["three_lower", "three_higher", "four"];
 const LOCKED = ["in_progress", "completed", "declined", "voided", "expired"];
 const ACCEPTED = ["application/pdf", "image/jpeg", "image/png"];
 const OUTCOMES_THAT_ISSUE = ["Approved", "Approved with conditions"];
@@ -41,6 +42,7 @@ const OUTCOMES_THAT_ISSUE = ["Approved", "Approved with conditions"];
 /** Filled by the app, never typed: the parties, the contract's terms, references and dates, the broker's details. */
 const FIXED = new Set([
   "contractor.legal_name",
+  "supplier.legal_name",
   "pack.client_names",
   "pack.payment_models",
   "pack.cis_applies",
@@ -62,6 +64,16 @@ const FILE_LABELS = {
   latest_fps: "Latest FPS submission",
   hmrc_supporting: "HMRC supporting evidence",
   sample_payslip: "Sample payslip",
+  supplier_paye_scheme_evidence: "Supplier HMRC PAYE scheme evidence",
+  service_terms_certified_copy: "Certified copy of the service terms",
+  supplier_insurance_certificates: "Supplier insurance certificate",
+  supplier_current_paye: "Supplier current PAYE",
+  supplier_live_payroll: "Supplier live payroll",
+  dpa_bank_evidence: "Designated payroll account bank statement",
+  contractor_guarantor_id: "Contractor guarantor identification",
+  contractor_guarantor_poa: "Contractor guarantor proof of address",
+  supplier_guarantor_id: "Supplier guarantor identification",
+  supplier_guarantor_poa: "Supplier guarantor proof of address",
   cis_registration: "HMRC CIS registration",
   cis300_latest: "Latest CIS300 acknowledgement",
   cis_statement_sample: "CIS payment and deduction statement",
@@ -137,7 +149,7 @@ export function packTemplateView(row) {
 
 export async function savePackTemplate(entityId, contractType, file) {
   if (!PACK_TYPES.includes(contractType)) {
-    throw new Error("A broker's own due diligence pack is used on 3-way lower and 3-way higher contracts");
+    throw new Error("A broker's own due diligence pack is used on 3-way lower, 3-way higher and 4-way contracts");
   }
   const entity = brokerRow(entityId);
   if (!entity) throw new Error("Broker not found");
@@ -171,10 +183,10 @@ export function deletePackTemplate(entityId, contractType) {
 
 /**
  * The broker's pack for this contract: the broker's current one until the pack is compiled, then the
- * one it was compiled from. None on a 4-way, which keeps the app's own pack.
+ * one it was compiled from. None until that broker has a Word pack for this contract type.
  */
 export function packTemplateForEnvelope(envelope) {
-  if (!envelope || envelope.party_shape !== "three") return null;
+  if (!envelope || !PACK_TYPES.includes(envelope.contract_type)) return null;
   const settled = LOCKED.includes(envelope.status) || envelope.dd_compiled_at;
   if (settled) {
     return envelope.pack_template_id ? db.prepare("SELECT * FROM pack_templates WHERE id = ?").get(envelope.pack_template_id) : null;
@@ -204,7 +216,54 @@ function packParties(envelope) {
   const contractor = byRole.supplier || null;
   const record = contractor ? recordForEnvelopeParty(envelope, contractor) : null;
   const registry = record ? db.prepare("SELECT * FROM party_registry WHERE party_id = ?").get(record.id) : null;
-  return { byRole, contractor, record, registry };
+  const supplier = byRole.spv || null;
+  const supplierRecord = supplier ? recordForEnvelopeParty(envelope, supplier) : null;
+  const supplierRegistry = supplierRecord ? db.prepare("SELECT * FROM party_registry WHERE party_id = ?").get(supplierRecord.id) : null;
+  return { byRole, contractor, record, registry, supplier, supplierRecord, supplierRegistry };
+}
+
+/** Directors and PSCs from a Companies House snapshot, written onto pack fields for one company. */
+function fillRegister(values, counts, prefix, party, record, registry) {
+  if (!party) return;
+  const profile = parse(registry?.profile_json, {});
+  const directors = currentOfficers(registry).filter((officer) => /director/i.test(officer.role || ""));
+  const pscs = parse(registry?.psc_json, []).filter((person) => !person.ceasedOn && !/ceased/i.test(person.status || ""));
+  values[`${prefix}.company_number`] = party.company_number || "";
+  values[`${prefix}.registered_office`] = party.registered_office || "";
+  values[`${prefix}.incorporation_date`] = isoFromWords(registry?.incorporated_on);
+  values[`${prefix}.companies_house.status`] = registry?.status || "";
+  values[`${prefix}.companies_house.confirmation_statement_date`] = isoFromWords(
+    String(profile.confirmationStatement || "").match(/Last statement dated (.+?\d{4})/)?.[1]
+  );
+  values[`${prefix}.companies_house.accounts_last_filed`] = isoFromWords(String(profile.accounts || "").match(/Last accounts made up to (.+?\d{4})/)?.[1]);
+  values[`${prefix}.companies_house.accounts_next_due`] = isoFromWords(String(profile.accounts || "").match(/due by (.+?\d{4})/)?.[1]);
+  values[`${prefix}.ern`] = record?.paye_reference || "";
+  values[`${prefix}.paye_refs`] = record?.paye_reference || "";
+  values[`${prefix}.notices_email`] = party.signer_email || "";
+  directors.forEach((officer, index) => {
+    values[`${prefix}.directors[${index}].name`] = personName(officer.name);
+    values[`${prefix}.directors[${index}].role`] = officer.role || "Director";
+    values[`${prefix}.directors[${index}].appointed`] = isoFromWords(officer.appointedOn);
+    values[`${prefix}.directors[${index}].residence`] = officer.country || "";
+  });
+  pscs.forEach((person, index) => {
+    values[`${prefix}.pscs[${index}].name`] = personName(person.name);
+    values[`${prefix}.pscs[${index}].nature_of_control`] = person.natureOfControl || "";
+    values[`${prefix}.pscs[${index}].notified_date`] = isoFromWords(person.notifiedOn);
+  });
+  counts[`${prefix}.directors`] = directors.length;
+  counts[`${prefix}.pscs`] = pscs.length;
+  if (registry?.status) {
+    values[`checks.${prefix === "supplier" ? "supplier_companies_house" : "companies_house"}.result`] =
+      `${registry.status}; ${directors.length} ${directors.length === 1 ? "director" : "directors"} and ` +
+      `${pscs.length} ${pscs.length === 1 ? "PSC" : "PSCs"} on the register`;
+  }
+  const sanctions = parse(registry?.sanctions_json, null);
+  if (sanctions) {
+    values[`checks.${prefix === "supplier" ? "supplier_sanctions" : "sanctions"}.result`] = sanctions.hitCount
+      ? `${sanctions.hitCount} possible ${sanctions.hitCount === 1 ? "match" : "matches"} on the UK Sanctions List`
+      : "No match on the UK Sanctions List";
+  }
 }
 
 function currentOfficers(registry) {
@@ -212,59 +271,28 @@ function currentOfficers(registry) {
 }
 
 /** What the records and Companies House already say, used wherever staff haven't typed anything. */
-function packDefaults(envelope, { contractor, record, registry }) {
-  const profile = parse(registry?.profile_json, {});
-  const directors = currentOfficers(registry).filter((officer) => /director/i.test(officer.role || ""));
-  const pscs = parse(registry?.psc_json, []).filter((person) => !person.ceasedOn && !/ceased/i.test(person.status || ""));
-  const sanctions = parse(registry?.sanctions_json, null);
+function packDefaults(envelope, people) {
+  const { contractor, record, supplier, supplierRecord, supplierRegistry } = people;
   const values = {
     "pack.prepared_by": getComplianceCompany().display_name || "",
     "pack.review_date": addMonths(localDay(), 12),
-    "contractor.company_number": contractor?.company_number || "",
-    "contractor.registered_office": contractor?.registered_office || "",
-    "contractor.incorporation_date": isoFromWords(registry?.incorporated_on),
-    "contractor.companies_house.status": registry?.status || "",
-    "contractor.companies_house.confirmation_statement_date": isoFromWords(
-      String(profile.confirmationStatement || "").match(/Last statement dated (.+?\d{4})/)?.[1]
-    ),
-    "contractor.companies_house.accounts_last_filed": isoFromWords(String(profile.accounts || "").match(/Last accounts made up to (.+?\d{4})/)?.[1]),
-    "contractor.companies_house.accounts_next_due": isoFromWords(String(profile.accounts || "").match(/due by (.+?\d{4})/)?.[1]),
-    "contractor.ern": record?.paye_reference || "",
-    "contractor.paye_refs": record?.paye_reference || "",
-    "contractor.notices_email": contractor?.signer_email || "",
   };
+  const counts = {};
+  fillRegister(values, counts, "contractor", contractor, record, people.registry);
+  fillRegister(values, counts, "supplier", supplier, supplierRecord, supplierRegistry);
   if (contractor && contractor.signer_role !== "authorised_signatory") {
     values["contacts.compliance_director.name"] = contractor.signer_name || "";
     values["contacts.compliance_director.email"] = contractor.signer_email || "";
   }
-  directors.forEach((officer, index) => {
-    values[`contractor.directors[${index}].name`] = personName(officer.name);
-    values[`contractor.directors[${index}].role`] = officer.role || "Director";
-    values[`contractor.directors[${index}].appointed`] = isoFromWords(officer.appointedOn);
-    values[`contractor.directors[${index}].residence`] = officer.country || "";
-  });
-  pscs.forEach((person, index) => {
-    values[`contractor.pscs[${index}].name`] = personName(person.name);
-    values[`contractor.pscs[${index}].nature_of_control`] = person.natureOfControl || "";
-    values[`contractor.pscs[${index}].notified_date`] = isoFromWords(person.notifiedOn);
-  });
   for (const policy of record ? insuranceFor(record) : []) {
     values[`insurance.${policy.key}.insurer`] = policy.insurer;
     values[`insurance.${policy.key}.policy`] = policy.policyNumber;
     values[`insurance.${policy.key}.limit`] = policy.cover != null ? `£${policy.cover.toLocaleString("en-GB")}` : "";
     values[`insurance.${policy.key}.expiry`] = policy.expiresOn;
   }
-  if (registry?.status) {
-    values["checks.companies_house.result"] =
-      `${registry.status}; ${directors.length} ${directors.length === 1 ? "director" : "directors"} and ` +
-      `${pscs.length} ${pscs.length === 1 ? "PSC" : "PSCs"} on the register`;
-  }
-  if (sanctions) {
-    values["checks.sanctions.result"] = sanctions.hitCount
-      ? `${sanctions.hitCount} possible ${sanctions.hitCount === 1 ? "match" : "matches"} on the UK Sanctions List`
-      : "No match on the UK Sanctions List";
-  }
-  return { values, counts: { "contractor.directors": directors.length, "contractor.pscs": pscs.length } };
+  if (contractor?.signer_name) values["contractor_guarantor.name"] = contractor.signer_name;
+  if (supplier?.signer_name) values["supplier_guarantor.name"] = supplier.signer_name;
+  return { values, counts };
 }
 
 function fixedValues(envelope, entity, byRole, generatedOn) {
@@ -272,6 +300,7 @@ function fixedValues(envelope, entity, byRole, generatedOn) {
   const brokerName = brokerLegalName(entity) || entity.display_name;
   return {
     "contractor.legal_name": byRole.supplier?.company_name || "",
+    "supplier.legal_name": byRole.spv?.company_name || "",
     "pack.client_names": byRole.company?.company_name || "",
     "pack.payment_models": paymentModelsLabel(envelope.payment_models),
     "pack.cis_applies": envelope.payment_models === "paye_cis" ? "Applicable" : "Not applicable",
@@ -398,22 +427,37 @@ function isOfficer(registry, name) {
   });
 }
 
-function certificateGaps(contractor, record, signedOn) {
+function signatureGaps(party, record, label) {
   const gaps = [];
-  if (!contractor) return ["Add the contractor to the contract"];
-  if (!record) gaps.push(`Save ${contractor.company_name} as a contractor, with its signatory’s saved signature (Part J)`);
-  else if (!record.signature_ref) gaps.push(`Add ${contractor.signer_name}’s saved signature on the contractor’s record (Part J)`);
-  else if (!sameSigner(record.signer_name, contractor.signer_name)) {
-    gaps.push(`The contractor’s saved signature is for ${record.signer_name}, not ${contractor.signer_name} (Part J)`);
+  if (!party) return [`Add the ${label} to the contract`];
+  const where = label === "supplier" ? "supplier’s record" : "contractor’s record";
+  if (!record) gaps.push(`Save ${party.company_name} as a ${label}, with its signatory’s saved signature`);
+  else if (!record.signature_ref) gaps.push(`Add ${party.signer_name}’s saved signature on the ${where}`);
+  else if (!sameSigner(record.signer_name, party.signer_name)) {
+    gaps.push(`The ${label}’s saved signature is for ${record.signer_name}, not ${party.signer_name}`);
   }
-  if (signedOn && signedOn > localDay()) gaps.push("The director’s certificate can’t be dated after today (Part J)");
   return gaps;
 }
 
-function approvalGaps(values) {
-  const outcome = values["partk.outcome"];
-  if (!outcome) return ["Choose the outcome in Part K"];
-  if (!OUTCOMES_THAT_ISSUE.includes(outcome)) return ["Part K says Declined, so this contract can’t be sent"];
+function certificateGaps(people, signedOn, signsSupplier) {
+  const gaps = signatureGaps(people.contractor, people.record, "contractor");
+  if (signsSupplier) gaps.push(...signatureGaps(people.supplier, people.supplierRecord, "supplier"));
+  if (signedOn && signedOn > localDay()) gaps.push("The director’s certificate can’t be dated after today");
+  return gaps;
+}
+
+/** Part K on a 3-way pack, Part O on a 4-way pack. */
+function approvalField(outline) {
+  const fields = formFields(outline);
+  if (fields.has("parto.outcome")) return { key: "parto.outcome", part: "O" };
+  return { key: "partk.outcome", part: "K" };
+}
+
+function approvalGaps(values, outline) {
+  const field = approvalField(outline);
+  const outcome = values[field.key];
+  if (!outcome) return [`Choose the outcome in Part ${field.part}`];
+  if (!OUTCOMES_THAT_ISSUE.includes(outcome)) return [`Part ${field.part} says Declined, so this contract can’t be sent`];
   return [];
 }
 
@@ -427,7 +471,8 @@ function packContext(envelope) {
   const values = { ...defaults.values, ...pack.values };
   const counts = { ...defaults.counts, ...pack.counts };
   for (const group of groupsOf(outline)) counts[group.arrays[0]] = Math.max(0, Number(counts[group.arrays[0]] ?? 0));
-  return { template, outline, people, defaults, pack, values, counts };
+  const signatures = docxTokens(readBytes(template.docx_ref)).signatures;
+  return { template, outline, people, defaults, pack, values, counts, signatures };
 }
 
 export function usesWordPack(envelope) {
@@ -451,10 +496,11 @@ export function wordPackState(envelopeId) {
   for (const group of groupsOf(outline)) {
     if (counts[group.arrays[0]] == null) counts[group.arrays[0]] = 0;
   }
-  const { contractor, record, registry } = people;
+  const { contractor, record, registry, supplier, supplierRecord, supplierRegistry } = people;
   const signedOn = pack.signedOn || "";
-  const certificate = certificateGaps(contractor, record, signedOn);
-  const approval = approvalGaps(values);
+  const signsSupplier = context.signatures.has("sig.supplier_director.signature");
+  const certificate = certificateGaps(people, signedOn, signsSupplier);
+  const approval = approvalGaps(values, outline);
   const locked = LOCKED.includes(envelope.status) || Boolean(envelope.dd_validated_at);
   return {
     applies: true,
@@ -467,6 +513,7 @@ export function wordPackState(envelopeId) {
     counts,
     files,
     cisInScope: envelope.payment_models === "paye_cis",
+    approvalPart: approvalField(outline).part,
     certificate: {
       name: contractor?.signer_name || "",
       position: positionLabel(contractor?.signer_role),
@@ -475,6 +522,15 @@ export function wordPackState(envelopeId) {
       recordId: record?.id || null,
       officer: isOfficer(registry, contractor?.signer_name),
     },
+    supplierCertificate: signsSupplier
+      ? {
+          name: supplier?.signer_name || "",
+          position: positionLabel(supplier?.signer_role),
+          company: supplier?.company_name || "",
+          recordId: supplierRecord?.id || null,
+          officer: isOfficer(supplierRegistry, supplier?.signer_name),
+        }
+      : null,
     compileBlockers: certificate,
     blockers: approval,
     readyToCompile: certificate.length === 0,
@@ -619,7 +675,7 @@ function drawSignature(page, image, place) {
  * template's wording, the annexes after an index, page frames numbered through, then the back cover.
  * Returns the PDF and where Part K's reviewer name, dates and signature go.
  */
-async function buildPackPdf(envelope, filledDocx, { byRole, annexes, contractorSignature, generatedOn }) {
+async function buildPackPdf(envelope, filledDocx, { byRole, annexes, contractorSignature, supplierSignature, generatedOn }) {
   const entity = brokerRow(envelope.entity_id);
   const brand = resolveBrandPack(envelope.entity_id);
   const details = coverDetails(envelope, byRole, entity, "Due diligence pack");
@@ -645,6 +701,7 @@ async function buildPackPdf(envelope, filledDocx, { byRole, annexes, contractorS
     forUse: standard,
     parties: [
       ["Contractor", details.contractor || "—"],
+      ...(details.version === "4-way" ? [["Supplier", details.supplier || "—"]] : []),
       ["Client", details.client || "—"],
       ["Pack reference", details.reference],
     ],
@@ -668,6 +725,7 @@ async function buildPackPdf(envelope, filledDocx, { byRole, annexes, contractorS
       rows: [
         ["Client", details.client || "—"],
         ["Contractor", details.contractor || "—"],
+        ...(details.version === "4-way" ? [["Supplier", details.supplier || "—"]] : []),
         ["Broker", brokerLegal],
         ["Reference", details.reference, true],
         ["Prepared", generatedOn],
@@ -683,6 +741,10 @@ async function buildPackPdf(envelope, filledDocx, { byRole, annexes, contractorS
   const places = renderBlocks(writer, blocks);
   const image = await out.embedPng(contractorSignature);
   for (const place of places.filter((item) => item.token === "sig.contractor_director.signature")) drawSignature(out.getPage(place.page), image, place);
+  if (supplierSignature) {
+    const supplierImage = await out.embedPng(supplierSignature);
+    for (const place of places.filter((item) => item.token === "sig.supplier_director.signature")) drawSignature(out.getPage(place.page), supplierImage, place);
+  }
   const bodyEnd = out.getPageCount();
 
   const footer = `Due Diligence Pack ${details.reference.split("-")[1] || ""}, Pack reference ${details.reference}`;
@@ -708,13 +770,16 @@ async function buildPackPdf(envelope, filledDocx, { byRole, annexes, contractorS
  */
 export async function compileWordPack(envelopeId, actor = "staff") {
   const { envelope, context } = editableEnvelope(envelopeId);
-  const { template, outline, people, pack, values, counts } = context;
-  const { contractor, record, byRole } = people;
+  const { template, outline, people, pack, values, counts, signatures } = context;
+  const { contractor, record, byRole, supplier, supplierRecord } = people;
   const signedOn = pack.signedOn || localDay();
-  const gaps = certificateGaps(contractor, record, signedOn);
+  const signsSupplier = signatures.has("sig.supplier_director.signature");
+  const gaps = certificateGaps(people, signedOn, signsSupplier);
   if (gaps.length) throw new Error(`Before compiling: ${gaps.join("; ")}`);
   const signature = readPartySignature(record.id);
-  if (!signature) throw new Error(`Add ${contractor.signer_name}’s saved signature on the contractor’s record (Part J)`);
+  if (!signature) throw new Error(`Add ${contractor.signer_name}’s saved signature on the contractor’s record`);
+  const supplierSignature = signsSupplier ? readPartySignature(supplierRecord.id) : null;
+  if (signsSupplier && !supplierSignature) throw new Error(`Add ${supplier.signer_name}’s saved signature on the supplier’s record`);
 
   const generatedOn = ukDate(localDay());
   const fixed = fixedValues(envelope, brokerRow(envelope.entity_id), byRole, generatedOn);
@@ -751,10 +816,23 @@ export async function compileWordPack(envelopeId, actor = "staff") {
       "sig.contractor_director.name": contractor.signer_name,
       "sig.contractor_director.position": positionLabel(contractor.signer_role),
       "sig.contractor_director.date": ukDate(signedOn),
+      ...(signsSupplier
+        ? {
+            "sig.supplier_director.name": supplier.signer_name,
+            "sig.supplier_director.position": positionLabel(supplier.signer_role),
+            "sig.supplier_director.date": ukDate(signedOn),
+          }
+        : {}),
     },
     plainAnswers: true,
   });
-  const { bytes, places } = await buildPackPdf(envelope, filled, { byRole, annexes, contractorSignature: signature, generatedOn });
+  const { bytes, places } = await buildPackPdf(envelope, filled, {
+    byRole,
+    annexes,
+    contractorSignature: signature,
+    supplierSignature,
+    generatedOn,
+  });
   const build = { places };
   const stored = writeBytes("diligence", `${envelopeId}-due-diligence.pdf`, bytes);
   db.prepare(
@@ -780,7 +858,7 @@ export async function signWordPack(envelopeId, { partyId, signature, typedName, 
     throw new Error("Compile the due diligence pack again before signing it");
   }
   const context = packContext(envelope);
-  const gaps = approvalGaps(context.values);
+  const gaps = approvalGaps(context.values, context.outline);
   if (gaps.length) throw new Error(`Before the pack can be signed: ${gaps.join("; ")}`);
   const party = db
     .prepare("SELECT p.*, r.role_key FROM envelope_parties p JOIN template_roles r ON r.id = p.role_id WHERE p.id = ?")

@@ -92,8 +92,8 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
 
       <h3 style={{ margin: 0 }}>Due diligence packs</h3>
       <p className="muted">
-        A Word pack for each 3-way type, filled on the contract and laid out with this broker’s covers. 4-way contracts use the
-        app’s own pack.
+        A Word pack for each contract type, filled on the contract and laid out with this broker’s covers. Until one is
+        uploaded, that type uses the app’s own pack.
       </p>
       <div className="brand-slots template-slots">
         {(data.pack_types || []).map((key) => {

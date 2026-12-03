@@ -101,7 +101,7 @@ export default function DiligenceRoom() {
                   />
                   <span>
                     {session.kind === "word"
-                      ? "I have reviewed this pack and sign its verification and approval (Part K)"
+                      ? session.consent
                       : "I have checked this pack and sign the director’s certificate"}
                   </span>
                 </label>
