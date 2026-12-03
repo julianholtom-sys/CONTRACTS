@@ -54,7 +54,7 @@ Broker setup is where company details, the front cover, the back cover, and the 
 ### Templates
 
 - **Per broker (items 39 and 49):** each broker has a **3-way lower**, a **3-way higher** and a **4-way** contract, and its own **schedules**. The Templates page has one section per broker; the broker’s page has the same panel under **Contracts and schedules**. **Open / Replace / Delete** per file (same controls as company files), with a **Name in the pack** for each contract. Uploading a PDF scans for Client / Broker / Contractor signature and detail fields, and Supplier (SPV) when that word is on the page. Signing room lists those fields with **Jump to**.
-- **Placeholder:** until a broker’s contract for a type is uploaded, the shared generated placeholder (“Master Services Agreement”, “three-party execution”) is used; it carries Supplier signature and date fields so 4-way contracts bake. No broker contracts are uploaded yet.
+- **Placeholder:** until a broker’s contract for a type is uploaded, the shared generated placeholder (“Master Services Agreement”, “three-party execution”) is used; it carries Supplier signature and date fields so 4-way contracts bake. Both brokers’ 3-way lower and higher contracts and packs are uploaded (item 51). 4-way contracts and schedules are not, so those still use the placeholder.
 - Bake refuses a contract when any of its parties has no signature field, and names the party.
 - **Schedules** — **Add schedule** asks for a name and **Used on** (a tick for each of 3-way lower, 3-way higher and 4-way, all ticked to start; at least one), then the PDF. The ticks can be changed later on the schedule. If a schedule needs signing to accept its terms, the same detection and jump-to fields are added.
 
@@ -250,6 +250,7 @@ Rules of the road:
     - Union Payroll, 3-way lower: Terms of Business UN-LS 2.4 and pack `Union_Payroll_DD_Onboarding_Pack_Lower_UN-LS_2.4.docx`.
     - Union Payroll, 3-way higher: Terms of Business UN-HS 1.7 and pack `Union_Payroll_DD_Onboarding_Pack_Higher_UN-HS_1.7.docx`.
     Each contract has a signature field for the contractor, the broker and the client. 4-way contracts and schedules were not in this set, so those slots stay on the placeholder. The Word files are kept in the app database, not in git. A database that already held the November files, including the one on the Windows PC, still has those until these files are uploaded there.
+52. **Compliance company on this running copy (3 Dec 2026).** This environment’s database was new, so the compliance company row was empty. It now holds the details that are on record: display name Certus Check, from address `info@certus-check.com`, the intro opening “I’m Marcus Jameson, Compliance & Contracts Manager of {{compliance_name}} on behalf of {{broker_name}}”, and `{{other_parties}}` in the following line. The signature is plain text (Marcus Jameson, Compliance & Contracts Manager, Certus Check, that email, 0333 050 9022, 100 Barbirolli Square, Manchester, M2 3AB). There is still no Companies House number and no registered office. The mailbox login and the formatted Gmail signature exist only in the Windows database (`server/data`, and the v1.0 snapshot), so they are not on this copy and must not be copied into git. Union Payroll’s logo on this copy is `client/public/union-payroll-logo.png`. The front and back covers here are generated stand-ins; the real cover artwork is on the Windows database.
 
 ## Active git / PR notes
 
@@ -306,6 +307,7 @@ Rules of the road:
 - [x] Broker contracts as Word templates, filled per contract with fee and payment models (item 50).
 - [ ] Parts A–K due diligence pack for 3-way lower and higher, separate from the contract (item 50).
 - [x] 3-way lower and 3-way higher Word contracts and Parts A–K packs for both brokers are the 3 Dec 2026 files (item 51): ELSM V1.5, EHSM V1.5, UN-LS 2.4, UN-HS 1.7.
+- [x] This running copy’s compliance company is Certus Check, with the recorded intro line and the published contact details (item 52). The mailbox password and the formatted Gmail signature remain only on the Windows database.
 - [ ] Upload the 4-way contracts and the schedules for Union Payroll and E Street Management (the placeholder is used until then).
 - [x] Staff dates on screen use UK format; PDFs use dd/mm/yyyy.
 - [x] DD pack v7 brief section 1 (item 31).
