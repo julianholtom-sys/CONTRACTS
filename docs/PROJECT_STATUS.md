@@ -244,6 +244,12 @@ Rules of the road:
     - **Tested** on a copy of the database with mail off: all four combinations (Union Payroll and E Street, 3-way lower and higher) from upload through pack, broker signature, bake, send and the client’s signature, 186 of 186 checks; the full suite still 197 of 197. Pages checked as images: both brokers’ contract covers, body pages, execution pages, pack covers, Part J, Part K and the annex index.
     - **Pack screens (done):** the broker page (and Templates page) has a **Due diligence packs** row with a Word slot for 3-way lower and 3-way higher (Open shows the pack in the app’s layout with its fields in braces; Replace; Delete with Are you sure?). On a 3-way contract with a broker pack, the contract page shows the pack form instead of the 4-way checklist (`client/src/WordPackPanel.jsx`): one fold per Part with “n of m filled”, short fields two to a row, values from the records marked “from the records”, Yes/No and choice lists, tick statements, Add / Remove for directors, PSCs, PAYE schemes and Chain Entities, uploads per evidence line (a file on the contractor’s record is used until one is uploaded here), Part G marked “Not in scope” on PAYE only, a Part J card (signer, date, officer warning, link to the record) before Part K, the sticky Save progress bar, Compile (saves first), Sign the pack and Open. Once the broker signs, everything is locked. The broker’s signing page asks it to sign Part K. Checked in the browser on the sandbox: Union Payroll 3-way higher, saved, compiled, signed by the broker.
     - **Next:** user review of the pack form and of the laid-out contracts and packs.
+51. **Current Word contracts and packs (3 Dec 2026).** The user supplied the latest eight files, replacing ELSM/EHSM V1.4, UN-LS 2.3 and UN-HS 1.6. Installed on this app’s database:
+    - E Street Management, 3-way lower: Terms of Business ELSM V1.5 and pack `ES_Management_DD_Onboarding_Pack_Lower_ELSM_V1.5.docx`.
+    - E Street Management, 3-way higher: Terms of Business EHSM V1.5 and pack `ES_Management_DD_Onboarding_Pack_Higher_EHSM_V1.5.docx`.
+    - Union Payroll, 3-way lower: Terms of Business UN-LS 2.4 and pack `Union_Payroll_DD_Onboarding_Pack_Lower_UN-LS_2.4.docx`.
+    - Union Payroll, 3-way higher: Terms of Business UN-HS 1.7 and pack `Union_Payroll_DD_Onboarding_Pack_Higher_UN-HS_1.7.docx`.
+    Each contract has a signature field for the contractor, the broker and the client. 4-way contracts and schedules were not in this set, so those slots stay on the placeholder. The Word files are kept in the app database, not in git. A database that already held the November files, including the one on the Windows PC, still has those until these files are uploaded there.
 
 ## Active git / PR notes
 
@@ -299,7 +305,8 @@ Rules of the road:
 - [x] Work out how 3-way lower and higher differ from the user’s contracts and DD packs (item 50).
 - [x] Broker contracts as Word templates, filled per contract with fee and payment models (item 50).
 - [ ] Parts A–K due diligence pack for 3-way lower and higher, separate from the contract (item 50).
-- [ ] Upload the clean 3-way lower, 3-way higher and 4-way contracts and the schedules for Union Payroll and E Street Management (the placeholder is used until then; text boxes are pre-filled from the party details).
+- [x] 3-way lower and 3-way higher Word contracts and Parts A–K packs for both brokers are the 3 Dec 2026 files (item 51): ELSM V1.5, EHSM V1.5, UN-LS 2.4, UN-HS 1.7.
+- [ ] Upload the 4-way contracts and the schedules for Union Payroll and E Street Management (the placeholder is used until then).
 - [x] Staff dates on screen use UK format; PDFs use dd/mm/yyyy.
 - [x] DD pack v7 brief section 1 (item 31).
 - [x] DD pack v7 brief section 2 (item 34): supply chain Part, Companies House identity verification, PEP and adverse media approval, insurance rows, review frequency, worker arrangements, signing gate. 4-way as briefed, plus 3-way without the SPV.
