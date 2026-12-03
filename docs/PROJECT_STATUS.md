@@ -1,6 +1,6 @@
 # Attest — project status
 
-Last updated: 2026-11-26
+Last updated: 2026-12-03
 
 This file is the **cross-device continuity log**. Chat history does not reliably travel between phone and desktop agents. Keep this (and `AGENTS.md`) current in git.
 
@@ -268,6 +268,7 @@ Rules of the road:
 - [x] Merge outstanding feature work to `main` (FF of PR #6 tip; #4/#5 superseded).
 - [x] Delete company with Are-you-sure dialog.
 - [x] Per-company intro email + Gmail signature (HTML from Gmail Settings, optional local graphic).
+- [x] A new empty database starts. Company and library tables are created before their extra columns are added (3 Dec 2026). An existing database is unchanged.
 - [ ] Optional: stable public host (named tunnel / forever-free SSH key) so URL never changes even on SSH death.
 - [x] Default New contract sending company to **Union Payroll**.
 - [x] Due diligence pack is compiled in the app. Parties are not emailed to complete it. The broker signs it from the contract.
