@@ -8,12 +8,12 @@ const RECORDED = {
   legal_name: "Certus Check",
   from_address: "info@certus-check.com",
   intro_email_text: [
-    "Good morning,",
-    "",
-    "I'm Marcus Jameson, Compliance & Contracts Manager of {{compliance_name}} on behalf of {{broker_name}}.",
-    "",
-    "The contract and due diligence pack are sent for signature by {{other_parties}}.",
-  ].join("\n"),
+    '<div style="font-family:Inter,Arial,Helvetica,sans-serif;color:#14151a;font-size:15px;line-height:1.6;">',
+    '<p style="margin:0 0 14px;">Good morning,</p>',
+    '<p style="margin:0 0 14px;">I\'m <strong>Marcus Jameson</strong>, Compliance &amp; Contracts Manager of {{compliance_name}}, on behalf of <strong>{{broker_name}}</strong>.</p>',
+    '<p style="margin:0;">The contract and due diligence pack are sent for signature by {{other_parties}}.</p>',
+    "</div>",
+  ].join(""),
   email_signature_text: [
     "Marcus Jameson",
     "Compliance & Contracts Manager",
@@ -64,7 +64,7 @@ export function ensureRecordedCompliance() {
     if (empty(row.display_name)) patch.display_name = RECORDED.display_name;
     if (empty(row.legal_name)) patch.legal_name = RECORDED.legal_name;
     if (empty(row.from_address)) patch.from_address = RECORDED.from_address;
-    if (empty(row.intro_email_text) || row.intro_email_text.includes("This contract is with {{other_parties}}.")) {
+    if (empty(row.intro_email_text) || !/<(p|div|table)\b/i.test(row.intro_email_text)) {
       patch.intro_email_text = RECORDED.intro_email_text;
     }
     if (empty(row.email_signature_text) || plainSignature(row.email_signature_html)) {

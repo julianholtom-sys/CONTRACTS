@@ -16,7 +16,9 @@ export function applyIntroTimeOfDay(text, date = new Date()) {
   } else if (/^Good\s*$/i.test(line)) {
     line = `Good ${period}`;
   }
-  return line + rest;
+  const joined = line + rest;
+  if (/^Good\s+(morning|afternoon|evening)\b/i.test(line)) return joined;
+  return joined.replace(/Good\s+(morning|afternoon|evening)\b/i, `Good ${period}`);
 }
 
 export function otherParties(partyShape) {
