@@ -3,6 +3,57 @@ import { smtpConfig } from "./smtp.js";
 
 const ID = "default";
 
+const RECORDED = {
+  display_name: "Certus Check",
+  legal_name: "Certus Check",
+  from_address: "info@certus-check.com",
+  intro_email_text: [
+    "Good morning,",
+    "",
+    "I'm Marcus Jameson, Compliance & Contracts Manager of {{compliance_name}} on behalf of {{broker_name}}.",
+    "This contract is with {{other_parties}}.",
+  ].join("\n"),
+  email_signature_text: [
+    "Marcus Jameson",
+    "Compliance & Contracts Manager",
+    "Certus Check",
+    "info@certus-check.com",
+    "0333 050 9022",
+    "100 Barbirolli Square, Manchester, M2 3AB",
+  ].join("\n"),
+};
+
+/** Fill an empty compliance company with the details on record. Never writes a mailbox password. */
+export function ensureRecordedCompliance() {
+  const row = getComplianceCompany();
+  const empty = (value) => !String(value || "").trim();
+  if (
+    !empty(row.display_name) ||
+    !empty(row.from_address) ||
+    !empty(row.intro_email_text) ||
+    !empty(row.email_signature_text)
+  ) {
+    const patch = {};
+    if (empty(row.display_name)) patch.display_name = RECORDED.display_name;
+    if (empty(row.legal_name)) patch.legal_name = RECORDED.legal_name;
+    if (empty(row.from_address)) patch.from_address = RECORDED.from_address;
+    if (empty(row.intro_email_text)) patch.intro_email_text = RECORDED.intro_email_text;
+    if (empty(row.email_signature_text)) patch.email_signature_text = RECORDED.email_signature_text;
+    if (Object.keys(patch).length) saveComplianceCompany(patch);
+    return getComplianceCompany();
+  }
+  saveComplianceCompany({
+    display_name: RECORDED.display_name,
+    legal_name: RECORDED.legal_name,
+    company_number: "",
+    registered_office: "",
+    from_address: RECORDED.from_address,
+    intro_email_text: RECORDED.intro_email_text,
+    email_signature_text: RECORDED.email_signature_text,
+  });
+  return getComplianceCompany();
+}
+
 function sourceFromBroker() {
   return (
     db

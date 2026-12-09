@@ -5,6 +5,7 @@ import { readBytes, writeBytes } from "./storage.js";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { migrate } from "./migrate.js";
 import { ensureAdminPassword } from "./auth.js";
+import { ensureRecordedCompliance } from "./compliance.js";
 import { applyMasterPdfFields, ensureFallbackSupplierFields, ensureStoredDateFields } from "./documentFields.js";
 import { ensureVerifyToken } from "./domainVerify.js";
 
@@ -506,6 +507,7 @@ export async function ensureSeed() {
     seedDefaultEmailTemplates(entity.id, user.id);
   }
   ensureAdminPassword();
+  ensureRecordedCompliance();
   markSampleRecords();
   for (const template of db.prepare("SELECT id FROM templates").all()) {
     ensureStoredDateFields(template.id);
