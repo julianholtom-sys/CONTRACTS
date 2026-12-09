@@ -978,6 +978,22 @@ textarea:focus {
   font-weight: 500;
 }
 
+.intro-preview {
+  min-height: 9rem;
+  width: 100%;
+  border: 1px solid var(--field-line);
+  border-radius: 6px;
+  padding: 0.85rem 1rem;
+  background: var(--surface);
+  color: var(--ink);
+  overflow: auto;
+}
+
+.intro-preview img {
+  max-width: min(480px, 100%);
+  height: auto;
+}
+
 .gmail-signature-editor img {
   max-width: min(480px, 100%);
   height: auto;

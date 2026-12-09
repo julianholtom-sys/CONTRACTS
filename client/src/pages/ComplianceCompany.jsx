@@ -187,13 +187,9 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
         </p>
         <label>
           Intro text
-          <textarea
-            rows={10}
-            value={form.intro_email_text}
-            onChange={(e) => setField("intro_email_text", e.target.value)}
-            placeholder={
-              "Good morning,\n\nWe are sending the contract and due diligence pack on behalf of {{broker_name}}."
-            }
+          <GmailSignatureEditor
+            html={form.intro_email_text}
+            onChange={({ html }) => setField("intro_email_text", html)}
           />
         </label>
         <label>
@@ -205,7 +201,12 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
         </label>
         <label>
           How it reads for {previewBroker}
-          <textarea rows={8} value={preview} readOnly />
+          <div
+            className="intro-preview"
+            dangerouslySetInnerHTML={{
+              __html: `${preview}${form.email_signature_html ? `<div style="margin-top:18px;">${form.email_signature_html}</div>` : ""}`,
+            }}
+          />
         </label>
         <h2>Gmail signature</h2>
         <p className="muted">

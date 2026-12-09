@@ -56,6 +56,7 @@ function escapeHtml(text) {
 function introToHtml(text) {
   const trimmed = String(text || "").trim();
   if (!trimmed) return "";
+  if (/<(p|div|table)\b/i.test(trimmed)) return trimmed;
   return trimmed
     .split(/\n{2,}/)
     .map((block) => `<p>${escapeHtml(block).replace(/\n/g, "<br/>")}</p>`)
