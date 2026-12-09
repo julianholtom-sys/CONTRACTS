@@ -20,9 +20,35 @@ const RECORDED = {
     "Certus Check",
     "info@certus-check.com",
     "0333 050 9022",
-    "100 Barbirolli Square, Manchester, M2 3AB",
+    "100 Barbirolli Square",
+    "Manchester",
+    "M2 3AB",
+    "certus-check.com",
   ].join("\n"),
+  email_signature_html: [
+    '<table cellpadding="0" cellspacing="0" border="0" style="font-family:Inter,Arial,Helvetica,sans-serif;color:#14151a;font-size:14px;line-height:1.45;">',
+    "<tr>",
+    '<td style="padding-right:16px;vertical-align:top;">',
+    '<a href="https://certus-check.com"><img src="https://certus-check.com/brand/logo-blue.png" alt="Certus Check" width="148" style="display:block;border:0;width:148px;height:auto;"></a>',
+    "</td>",
+    '<td style="border-left:2px solid #003ea0;padding-left:16px;vertical-align:top;">',
+    '<div style="font-size:16px;font-weight:600;color:#003ea0;">Marcus Jameson</div>',
+    '<div style="color:#566380;">Compliance &amp; Contracts Manager</div>',
+    '<div style="font-weight:600;margin-top:8px;">Certus Check</div>',
+    '<div style="margin-top:8px;"><a href="mailto:info@certus-check.com" style="color:#003ea0;text-decoration:none;">info@certus-check.com</a></div>',
+    '<div><a href="tel:+443330509022" style="color:#003ea0;text-decoration:none;">0333 050 9022</a></div>',
+    '<div style="margin-top:8px;color:#566380;">100 Barbirolli Square<br>Manchester<br>M2 3AB</div>',
+    '<div style="margin-top:8px;"><a href="https://certus-check.com" style="color:#003ea0;text-decoration:none;">certus-check.com</a></div>',
+    "</td>",
+    "</tr>",
+    "</table>",
+  ].join(""),
 };
+
+function plainSignature(html) {
+  const value = String(html || "");
+  return !value.trim() || (!/<table\b/i.test(value) && !/<img\b/i.test(value));
+}
 
 /** Fill an empty compliance company with the details on record. Never writes a mailbox password. */
 export function ensureRecordedCompliance() {
@@ -41,7 +67,10 @@ export function ensureRecordedCompliance() {
     if (empty(row.intro_email_text) || row.intro_email_text.includes("This contract is with {{other_parties}}.")) {
       patch.intro_email_text = RECORDED.intro_email_text;
     }
-    if (empty(row.email_signature_text)) patch.email_signature_text = RECORDED.email_signature_text;
+    if (empty(row.email_signature_text) || plainSignature(row.email_signature_html)) {
+      patch.email_signature_text = RECORDED.email_signature_text;
+      patch.email_signature_html = RECORDED.email_signature_html;
+    }
     if (Object.keys(patch).length) saveComplianceCompany(patch);
     return getComplianceCompany();
   }
@@ -53,6 +82,7 @@ export function ensureRecordedCompliance() {
     from_address: RECORDED.from_address,
     intro_email_text: RECORDED.intro_email_text,
     email_signature_text: RECORDED.email_signature_text,
+    email_signature_html: RECORDED.email_signature_html,
   });
   return getComplianceCompany();
 }
