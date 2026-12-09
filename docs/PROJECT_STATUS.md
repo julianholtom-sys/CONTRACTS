@@ -1,6 +1,6 @@
 # Attest — project status
 
-Last updated: 2026-12-03
+Last updated: 2026-12-09
 
 This file is the **cross-device continuity log**. Chat history does not reliably travel between phone and desktop agents. Keep this (and `AGENTS.md`) current in git.
 
@@ -22,6 +22,7 @@ Parent brand / sending company context: **Union Payroll** — https://union-payr
 - **v1.0** (25 Nov 2026): hard roll-back point. Git tag `v1.0` on `main`, with a GitHub release of the same name; packages are 1.0.0. It includes the redesigned due diligence pack (green tick / red cross checks, a divider page per company, CLEAN in green, signature cap), the contract cover details in the bottom-right quarter, and received and checked dates set per company.
 - To look at it: `git checkout v1.0`. To put `main` back to it without rewriting history: `git revert --no-commit v1.0..HEAD`, then commit and push (never force-push).
 - The database and uploaded files are not in git. A snapshot of `server/data` taken at v1.0 is on the Windows PC at `C:\Users\Shadow\Documents\Attest-backups\v1.0\data`. It holds the SMTP credentials, so never commit it. To restore: stop the server, then copy it over `server/data`.
+- A new database creates both brokers and Certus Check (9 Dec 2026): Union Payroll with Vitalijs Silovs, E Street Management Ltd (15936235, 10 Beaufort Court, Admirals Way, London, E14 9XL) with Rizwan Bin Imtiaz, and the Certus Check name, from address, intro and plain-text signature. The Word contracts, packs and covers are the files in `server/data` on the PC at `C:\Users\Shadow\Documents\Attest`. Those files are not in git.
 
 ## Working product model
 
