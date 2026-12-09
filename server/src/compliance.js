@@ -11,7 +11,8 @@ const RECORDED = {
     "Good morning,",
     "",
     "I'm Marcus Jameson, Compliance & Contracts Manager of {{compliance_name}} on behalf of {{broker_name}}.",
-    "This contract is with {{other_parties}}.",
+    "",
+    "The contract and due diligence pack are sent for signature by {{other_parties}}.",
   ].join("\n"),
   email_signature_text: [
     "Marcus Jameson",
@@ -37,7 +38,9 @@ export function ensureRecordedCompliance() {
     if (empty(row.display_name)) patch.display_name = RECORDED.display_name;
     if (empty(row.legal_name)) patch.legal_name = RECORDED.legal_name;
     if (empty(row.from_address)) patch.from_address = RECORDED.from_address;
-    if (empty(row.intro_email_text)) patch.intro_email_text = RECORDED.intro_email_text;
+    if (empty(row.intro_email_text) || row.intro_email_text.includes("This contract is with {{other_parties}}.")) {
+      patch.intro_email_text = RECORDED.intro_email_text;
+    }
     if (empty(row.email_signature_text)) patch.email_signature_text = RECORDED.email_signature_text;
     if (Object.keys(patch).length) saveComplianceCompany(patch);
     return getComplianceCompany();
