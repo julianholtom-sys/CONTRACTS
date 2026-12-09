@@ -6,6 +6,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { migrate } from "./migrate.js";
 import { ensureAdminPassword } from "./auth.js";
 import { ensureRecordedCompliance } from "./compliance.js";
+import { saveBrokerSignatory } from "./library.js";
 import { applyMasterPdfFields, ensureFallbackSupplierFields, ensureStoredDateFields } from "./documentFields.js";
 import { ensureVerifyToken } from "./domainVerify.js";
 
@@ -372,6 +373,34 @@ const COMPANY_DEFS = [
       frontColor: [0.0, 0.455, 1.0],
       backColor: [0.063, 0.094, 0.157],
     },
+    signatory: {
+      name: "Vitalijs Silovs",
+      role: "director",
+      email: "hello@union-payroll.ltd",
+    },
+  },
+  {
+    slug: "es-management",
+    legal_name: "E Street Management Ltd",
+    company_number: "15936235",
+    vat_number: null,
+    registered_office: "10 Beaufort Court, Admirals Way, London, E14 9XL",
+    display_name: "E Street Management",
+    sending_domain: "",
+    from_address: "",
+    reply_to: "",
+    brand: {
+      primary: "#3d87c7",
+      secondary: "#353535",
+      frontColor: [0.239, 0.529, 0.78],
+      backColor: [0.208, 0.208, 0.208],
+      files: false,
+    },
+    signatory: {
+      name: "Rizwan Bin Imtiaz",
+      role: "director",
+      email: "support@es.management",
+    },
   },
 ];
 
@@ -410,7 +439,7 @@ async function ensureCompanies(userId) {
         }),
         def.sending_domain,
         def.from_address,
-        def.reply_to || `hello@${def.sending_domain}`,
+        def.reply_to != null ? def.reply_to : `hello@${def.sending_domain}`,
         `<p>Kind regards,<br/>${def.display_name}</p>`,
         `Kind regards,\n${def.display_name}`,
         now()
@@ -453,13 +482,32 @@ async function ensureCompanies(userId) {
       db.prepare("UPDATE entities SET domain_verified_at = ? WHERE id = ?").run(now(), entity.id);
     }
     ensureVerifyToken(entity.id);
-    await ensureEntityBrand(entity.id, {
-      label: def.display_name,
-      primary: def.brand.primary,
-      secondary: def.brand.secondary,
-      frontColor: def.brand.frontColor,
-      backColor: def.brand.backColor,
-    });
+    if (def.brand.files !== false) {
+      await ensureEntityBrand(entity.id, {
+        label: def.display_name,
+        primary: def.brand.primary,
+        secondary: def.brand.secondary,
+        frontColor: def.brand.frontColor,
+        backColor: def.brand.backColor,
+      });
+    } else {
+      db.prepare("UPDATE entities SET brand_json = ? WHERE id = ?").run(
+        JSON.stringify({
+          primary: def.brand.primary,
+          secondary: def.brand.secondary,
+          logo_asset_id: null,
+          font: "Manrope",
+        }),
+        entity.id
+      );
+    }
+    if (def.signatory) {
+      saveBrokerSignatory(entity.id, {
+        signer_name: def.signatory.name,
+        signer_role: def.signatory.role,
+        signer_email: def.signatory.email,
+      });
+    }
   }
 
   if (RETIRED_DEMO_SLUGS.length) {
