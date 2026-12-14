@@ -49,9 +49,11 @@ const RECORDED = {
   ].join(""),
 };
 
-function plainSignature(html) {
-  const value = String(html || "");
-  return !value.trim() || (!/<table\b/i.test(value) && !/<img\b/i.test(value));
+function blankHtml(value) {
+  return !String(value || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .trim();
 }
 
 /** Fill an empty compliance company with the details on record. Never writes a mailbox password. */
@@ -72,14 +74,10 @@ export function ensureRecordedCompliance() {
     if (!row.smtp_port) patch.smtp_port = RECORDED.smtp_port;
     if (empty(row.smtp_user)) patch.smtp_user = RECORDED.smtp_user;
     if (empty(row.smtp_provider)) patch.smtp_provider = RECORDED.smtp_provider;
-    if (empty(row.intro_email_text)) {
+    if (blankHtml(row.intro_email_text)) {
       patch.intro_email_text = RECORDED.intro_email_text;
     }
-    if (
-      empty(row.email_signature_text) ||
-      plainSignature(row.email_signature_html) ||
-      /logo-blue\.png/i.test(row.email_signature_html)
-    ) {
+    if (blankHtml(row.email_signature_html) || /logo-blue\.png/i.test(row.email_signature_html || "")) {
       patch.email_signature_text = RECORDED.email_signature_text;
       patch.email_signature_html = RECORDED.email_signature_html;
     }
@@ -192,7 +190,11 @@ export function saveComplianceCompany(input = {}) {
     String(input.company_number ?? current.company_number ?? "").trim(),
     String(input.registered_office ?? current.registered_office ?? "").trim(),
     String(input.from_address ?? current.from_address ?? "").trim(),
-    input.intro_email_text != null ? String(input.intro_email_text) : current.intro_email_text,
+    input.intro_email_text != null && !blankHtml(input.intro_email_text)
+      ? String(input.intro_email_text)
+      : blankHtml(current.intro_email_text)
+        ? RECORDED.intro_email_text
+        : current.intro_email_text,
     input.email_signature_html != null && String(input.email_signature_html).trim()
       ? String(input.email_signature_html)
       : signatureHtml(signatureText),

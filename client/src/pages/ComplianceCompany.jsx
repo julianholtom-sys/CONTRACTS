@@ -204,6 +204,8 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
           <span>Intro text</span>
           <GmailSignatureEditor
             html={form.intro_email_text}
+            label="Introductory email"
+            placeholder="Write the introductory email here…"
             onChange={({ html }) => setField("intro_email_text", html)}
           />
         </div>
