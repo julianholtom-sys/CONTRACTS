@@ -95,14 +95,23 @@ function DrawPad({ onChange }) {
  * Draw, type in a handwriting font, or upload an image. Every route hands back a cropped PNG,
  * so the server and the PDF stamping treat them the same.
  */
-export default function SignaturePad({ onChange, defaultName = "", modes = MODES.map(([id]) => id) }) {
+export default function SignaturePad({
+  onChange,
+  defaultName = "",
+  modes = MODES.map(([id]) => id),
+  initial = null,
+}) {
   registerSignatureFonts();
-  const [mode, setMode] = useState(modes[0]);
+  const fileRef = useRef(null);
+  const savedUpload = initial?.method === "uploaded" && initial.dataUrl ? initial.dataUrl : "";
+  const [mode, setMode] = useState(
+    savedUpload && modes.includes("uploaded") ? "uploaded" : modes.includes("typed") ? "typed" : modes[0]
+  );
   const [drawn, setDrawn] = useState(null);
-  const [typedText, setTypedText] = useState(defaultName);
+  const [typedText, setTypedText] = useState(initial?.method === "typed" && initial.text ? initial.text : defaultName);
   const [fontIndex, setFontIndex] = useState(0);
   const [typed, setTyped] = useState(null);
-  const [uploaded, setUploaded] = useState(null);
+  const [uploaded, setUploaded] = useState(savedUpload ? { dataUrl: savedUpload, method: "uploaded" } : null);
   const [uploadError, setUploadError] = useState("");
   const [reading, setReading] = useState(false);
 
@@ -134,6 +143,7 @@ export default function SignaturePad({ onChange, defaultName = "", modes = MODES
     setReading(true);
     try {
       setUploaded({ dataUrl: await imageFileSignature(file), method: "uploaded" });
+      setMode("uploaded");
     } catch (err) {
       setUploaded(null);
       setUploadError(err.message);
@@ -145,22 +155,33 @@ export default function SignaturePad({ onChange, defaultName = "", modes = MODES
   const sample = typedText.trim() || "Your name";
   const fit = Math.min(1, 18 / sample.length);
 
+  const choices = mode !== "drawn" && (modes.includes("typed") || modes.includes("uploaded"));
+  const uploadActive = mode === "uploaded" && Boolean(uploaded);
+
   return (
     <div className="sig-input sig-stack">
-      <div className="sig-tabs" role="tablist" aria-label="How to sign">
-        {MODES.filter(([id]) => modes.includes(id)).map(([id, label]) => (
+      {modes.includes("drawn") ? (
+        <div className="sig-tabs" role="tablist" aria-label="How to sign">
           <button
-            key={id}
             type="button"
             role="tab"
-            aria-selected={mode === id}
-            className={`sig-tab${mode === id ? " active" : ""}`}
-            onClick={() => setMode(id)}
+            aria-selected={mode === "drawn"}
+            className={`sig-tab${mode === "drawn" ? " active" : ""}`}
+            onClick={() => setMode("drawn")}
           >
-            {label}
+            Draw
           </button>
-        ))}
-      </div>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode !== "drawn"}
+            className={`sig-tab${mode !== "drawn" ? " active" : ""}`}
+            onClick={() => setMode(uploaded ? "uploaded" : "typed")}
+          >
+            Choose
+          </button>
+        </div>
+      ) : null}
 
       {modes.includes("drawn") ? (
         <div hidden={mode !== "drawn"}>
@@ -168,55 +189,79 @@ export default function SignaturePad({ onChange, defaultName = "", modes = MODES
         </div>
       ) : null}
 
-      <div hidden={mode !== "typed"} className="sig-stack">
-        <label>
-          Name to sign with
-          <input
-            value={typedText}
-            maxLength={60}
-            onChange={(e) => setTypedText(e.target.value)}
-            placeholder="Your full name"
-          />
-        </label>
-        <div className="sig-fonts" role="radiogroup" aria-label="Handwriting style">
-          {SIGNATURE_FONTS.map((font, index) => (
-            <button
-              key={font.family}
-              type="button"
-              role="radio"
-              aria-checked={fontIndex === index}
-              aria-label={`Handwriting style ${index + 1}`}
-              className={`sig-font${fontIndex === index ? " active" : ""}`}
-              style={{ fontFamily: `"${font.family}", cursive`, fontSize: `${1.9 * font.size * fit}rem` }}
-              onClick={() => setFontIndex(index)}
-            >
-              {sample}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div hidden={mode !== "uploaded"} className="sig-stack">
-        <p className="muted">
-          A photo or scan of your signature on plain paper works best. The paper
-          background is removed and the image is cropped to the signature.
-        </p>
-        <div>
-          <label className="btn secondary sig-file">
-            {reading ? "Reading the image…" : uploaded ? "Choose a different image" : "Choose an image"}
+      <div hidden={!choices} className="sig-stack">
+        {modes.includes("typed") ? (
+          <label>
+            Name to sign with
             <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              disabled={reading}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onFile(file);
-                e.target.value = "";
-              }}
+              value={typedText}
+              maxLength={60}
+              onChange={(e) => setTypedText(e.target.value)}
+              placeholder="Your full name"
             />
           </label>
+        ) : null}
+        <div className="sig-fonts" role="radiogroup" aria-label="Signature">
+          {modes.includes("uploaded") ? (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={uploadActive}
+              aria-label={uploaded ? "Uploaded signature" : "Upload a signature image"}
+              className={`sig-font sig-upload${uploadActive ? " active" : ""}`}
+              onClick={() => {
+                if (uploaded) setMode("uploaded");
+                else fileRef.current?.click();
+              }}
+            >
+              {uploaded ? <img src={uploaded.dataUrl} alt="" /> : <span>Upload image</span>}
+            </button>
+          ) : null}
+          {modes.includes("typed")
+            ? SIGNATURE_FONTS.map((font, index) => (
+                <button
+                  key={font.family}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === "typed" && fontIndex === index}
+                  aria-label={`Handwriting style ${index + 1}`}
+                  className={`sig-font${mode === "typed" && fontIndex === index ? " active" : ""}`}
+                  style={{ fontFamily: `"${font.family}", cursive`, fontSize: `${1.9 * font.size * fit}rem` }}
+                  onClick={() => {
+                    setMode("typed");
+                    setFontIndex(index);
+                  }}
+                >
+                  {sample}
+                </button>
+              ))
+            : null}
         </div>
-        {uploadError ? <p className="error">{uploadError}</p> : null}
+        {modes.includes("uploaded") ? (
+          <div className="sig-stack">
+            <p className="muted">
+              A photo or scan of the signature on plain paper works best. The paper background is removed and the
+              image is cropped to the signature.
+            </p>
+            <div>
+              <label className="btn secondary sig-file">
+                {reading ? "Reading the image…" : uploaded ? "Replace image" : "Choose an image"}
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={reading}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) onFile(file);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+            {uploadError ? <p className="error">{uploadError}</p> : null}
+          </div>
+        ) : null}
       </div>
 
       {mode !== "drawn" && current ? (

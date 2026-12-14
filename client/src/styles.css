@@ -896,6 +896,22 @@ textarea:focus {
   box-shadow: 0 0 0 2px rgba(0, 116, 255, 0.25);
 }
 
+.sig-upload {
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.sig-upload img {
+  display: block;
+  max-width: 100%;
+  max-height: 4.25rem;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
 .sig-file {
   display: inline-flex;
   font-size: 1rem;
