@@ -96,13 +96,25 @@ export function recordForEnvelopeParty(envelope, party) {
   const linked = party.directory_party_id ? recordRow(party.directory_party_id) : null;
   if (linked?.kind === kind) return linked;
   if (kind === "broker") return brokerRecord(envelope.entity_id);
-  return (
-    db
+  if (kind === "contractor" && envelope.entity_id) {
+    const owned = db
       .prepare(
-        "SELECT * FROM directory_parties WHERE kind = ? AND lower(trim(company_name)) = lower(trim(?)) ORDER BY created_at DESC LIMIT 1"
+        `SELECT * FROM directory_parties
+         WHERE kind = 'contractor' AND entity_id = ? AND lower(trim(company_name)) = lower(trim(?))
+         ORDER BY created_at DESC LIMIT 1`
       )
-      .get(kind, party.company_name) || null
-  );
+      .get(envelope.entity_id, party.company_name);
+    if (owned) return owned;
+  }
+  const found = db
+    .prepare(
+      "SELECT * FROM directory_parties WHERE kind = ? AND lower(trim(company_name)) = lower(trim(?)) ORDER BY created_at DESC LIMIT 1"
+    )
+    .get(kind, party.company_name);
+  if (found && kind === "contractor" && envelope.entity_id && found.entity_id && found.entity_id !== envelope.entity_id) {
+    return null;
+  }
+  return found || null;
 }
 
 /** Every party except the client, in sign order: Contractor, Supplier (4-way), Broker. */

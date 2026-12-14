@@ -105,16 +105,33 @@ export function saveBrokerSignatory(entityId, input) {
   return serializeParty(db.prepare("SELECT * FROM directory_parties WHERE id = ?").get(id));
 }
 
+function contractorBrokerId(input, existing) {
+  const requested = input?.entity_id || input?.entityId || existing?.entity_id || "";
+  const broker = db.prepare("SELECT id FROM entities WHERE id = ? AND is_active = 1").get(requested);
+  if (!broker) throw new Error("Choose the broker this contractor belongs to");
+  if (existing?.entity_id && existing.entity_id !== broker.id) {
+    throw new Error("This contractor belongs to another broker");
+  }
+  return broker.id;
+}
+
 export function saveDirectoryParty(input, kind) {
   if (input?.id) {
     const existing = db.prepare("SELECT * FROM directory_parties WHERE id = ? AND kind = ?").get(input.id, kind);
     if (!existing) throw new Error("Directory record not found");
-    return serializeParty(existing);
+    if (kind === "contractor") {
+      const entityId = contractorBrokerId(input, existing);
+      if (existing.entity_id !== entityId) {
+        db.prepare("UPDATE directory_parties SET entity_id = ? WHERE id = ?").run(entityId, existing.id);
+      }
+    }
+    return serializeParty(db.prepare("SELECT * FROM directory_parties WHERE id = ?").get(existing.id));
   }
   const party = cleanParty(input, kind);
   if (kind === "broker" && !party.entityId) {
     throw new Error("A broker is tied to a sending company so the cover can be chosen");
   }
+  if (kind === "contractor") party.entityId = contractorBrokerId(input);
   const id = newId();
   db.prepare(
     `INSERT INTO directory_parties (
@@ -228,7 +245,7 @@ export function saveLibraryTemplate(input) {
   const entity = db.prepare("SELECT * FROM entities WHERE id = ? AND is_active = 1").get(input?.entityId);
   if (!entity) throw new Error("Choose the broker company that supplies the cover");
   const broker = saveDirectoryParty({ ...input.broker, entityId: entity.id }, "broker");
-  const contractor = saveDirectoryParty(input.contractor, "contractor");
+  const contractor = saveDirectoryParty({ ...input.contractor, entityId: entity.id }, "contractor");
   const coverEntityId = broker.entity_id || entity.id;
   // The contract itself is chosen by broker and type when a contract is created; this is a reference only.
   const template = CONTRACT_TYPES.map((type) => contractTemplateFor(coverEntityId, type.key)).find(Boolean);

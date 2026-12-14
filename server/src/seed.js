@@ -6,7 +6,8 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { migrate } from "./migrate.js";
 import { ensureAdminPassword } from "./auth.js";
 import { ensureRecordedCompliance } from "./compliance.js";
-import { saveBrokerSignatory } from "./library.js";
+import { saveBrokerSignatory, saveLibraryTemplate } from "./library.js";
+import { refreshPartyRegistry } from "./partyRecords.js";
 import { applyMasterPdfFields, ensureFallbackSupplierFields, ensureStoredDateFields } from "./documentFields.js";
 import { ensureVerifyToken } from "./domainVerify.js";
 
@@ -536,6 +537,81 @@ function markSampleRecords() {
   ).run();
 }
 
+/** Contractors belong to one broker. Company details come from Companies House; the email does not. */
+const RECORDED_CONTRACTORS = [
+  {
+    brokerSlug: "union-payroll",
+    company_name: "RAVELIN CAPITAL GROUP LIMITED (trading as Ravelin)",
+    normal_name: "Ravelin",
+    company_number: "15556240",
+    registered_office: "50 Essex Street, London, England, WC2R 3JF",
+    signer_name: "Edgars Smigs",
+    signer_role: "director",
+    signer_email: "",
+  },
+];
+
+async function ensureRecordedContractors() {
+  for (const def of RECORDED_CONTRACTORS) {
+    const entity = db.prepare("SELECT * FROM entities WHERE slug = ? AND is_active = 1").get(def.brokerSlug);
+    if (!entity) continue;
+    let row = db
+      .prepare(
+        "SELECT * FROM directory_parties WHERE kind = 'contractor' AND entity_id = ? AND company_number = ?"
+      )
+      .get(entity.id, def.company_number);
+    if (!row) {
+      const id = newId();
+      db.prepare(
+        `INSERT INTO directory_parties (
+          id, kind, company_name, company_number, registered_office, signer_name, signer_role, signer_email,
+          normal_name, entity_id, created_at
+        ) VALUES (?, 'contractor', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        id,
+        def.company_name,
+        def.company_number,
+        def.registered_office,
+        def.signer_name,
+        def.signer_role,
+        def.signer_email,
+        def.normal_name,
+        entity.id,
+        now()
+      );
+      row = db.prepare("SELECT * FROM directory_parties WHERE id = ?").get(id);
+    }
+    const fetched = db.prepare("SELECT party_id FROM party_registry WHERE party_id = ?").get(row.id);
+    if (!fetched) {
+      try {
+        await refreshPartyRegistry(row.id);
+      } catch (err) {
+        console.error(`Companies House fetch for ${def.company_number} failed: ${err.message}`);
+      }
+    }
+    const broker = db
+      .prepare(
+        "SELECT * FROM directory_parties WHERE kind = 'broker' AND entity_id = ? ORDER BY created_at LIMIT 1"
+      )
+      .get(entity.id);
+    const library = db
+      .prepare("SELECT id FROM library_templates WHERE entity_id = ? AND contractor_party_id = ?")
+      .get(entity.id, row.id);
+    if (broker && !library) {
+      try {
+        saveLibraryTemplate({
+          name: `${entity.display_name} / ${def.normal_name}`,
+          entityId: entity.id,
+          broker: { id: broker.id, entityId: entity.id },
+          contractor: { id: row.id, entityId: entity.id },
+        });
+      } catch (err) {
+        console.error(`Library entry for ${def.company_number} failed: ${err.message}`);
+      }
+    }
+  }
+}
+
 export async function ensureSeed() {
   migrate();
   let user = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
@@ -556,6 +632,7 @@ export async function ensureSeed() {
   }
   ensureAdminPassword();
   ensureRecordedCompliance();
+  await ensureRecordedContractors();
   markSampleRecords();
   for (const template of db.prepare("SELECT id FROM templates").all()) {
     ensureStoredDateFields(template.id);

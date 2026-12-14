@@ -119,6 +119,7 @@ export default function CreateEnvelope() {
 
   function chooseBroker(row) {
     setBroker(row);
+    setContractor((current) => (current.entity_id && current.entity_id !== row.entity_id ? emptyParty() : current));
     setStep(1);
   }
 
@@ -145,7 +146,7 @@ export default function CreateEnvelope() {
             name: `${broker.company_name} / ${contractor.company_name}`,
             entityId,
             broker: { ...broker, entityId },
-            contractor,
+            contractor: { ...contractor, entityId },
           });
           libraryId = saved.id;
         }
@@ -327,7 +328,7 @@ export default function CreateEnvelope() {
               <PartyFields
                 value={contractor}
                 onChange={mergeParty(setContractor)}
-                records={contractors}
+                records={contractors.filter((row) => row.entity_id === contractEntityId)}
                 showCompanyNumber
               />
               <p className="muted">
