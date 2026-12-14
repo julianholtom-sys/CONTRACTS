@@ -348,6 +348,9 @@ function PartyEditor({ kind, copy, id }) {
                 ))}
               </ul>
             ) : null}
+            {(record.signingUploads || []).map((item) => (
+              <UploadRow key={item.key} partyId={record.id} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
+            ))}
             <button className="btn" type="button" disabled={Boolean(busy)} onClick={onFetch}>
               {busy === "fetch" ? "Fetching…" : "Fetch from Companies House"}
             </button>
@@ -397,9 +400,6 @@ function PartyEditor({ kind, copy, id }) {
               signature={record.signature}
               onSaved={setRecord}
             />
-            {record.signingUploads.map((item) => (
-              <UploadRow key={item.key} partyId={record.id} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
-            ))}
           </section>
         </>
       ) : null}
@@ -442,27 +442,11 @@ function UploadRow({ partyId, item, disabled, onUpload }) {
         </div>
       ) : null}
       {file ? <p className="meta">{file.original_name}</p> : null}
-      <div>
-        <button
-          type="button"
-          className={file ? "btn secondary" : "btn"}
-          disabled={disabled}
-          onClick={() => inputRef.current?.click()}
-        >
-          {file ? "Replace" : "Upload"}
-        </button>
-        {file && previewUrl ? (
-          <a className="btn secondary" href={previewUrl} target="_blank" rel="noreferrer" style={{ marginLeft: "0.5rem" }}>
-            Open
-          </a>
-        ) : null}
-      </div>
       <input
         ref={inputRef}
-        className="file-slot-input"
         type="file"
         accept=".pdf,.png,.jpg,.jpeg"
-        aria-label={`${file ? "Replace" : "Upload"} ${item.label}`}
+        aria-label={`${file ? "Replace" : "Add"} ${item.label}`}
         disabled={disabled}
         onChange={(e) => {
           const next = e.target.files?.[0];
@@ -470,6 +454,11 @@ function UploadRow({ partyId, item, disabled, onUpload }) {
           if (next) onUpload(item.key, next);
         }}
       />
+      {file && previewUrl ? (
+        <a className="btn secondary" href={previewUrl} target="_blank" rel="noreferrer">
+          Open
+        </a>
+      ) : null}
     </div>
   );
 }
