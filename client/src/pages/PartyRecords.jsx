@@ -293,7 +293,7 @@ function PartyEditor({ kind, copy, id }) {
           <section className="panel" style={{ marginTop: "1rem" }}>
             <h2>Companies House and sanctions</h2>
             <p className="muted">
-              Fetches the incorporation, name changes, latest registered office, current PSC notices, directors and a sanctions search.
+              Fetches the first page of the incorporation certificate, each change of name and the latest registered office, plus current PSC notices, directors and a sanctions search.
             </p>
             {record.registry?.fetched_at ? (
               <p className="meta">

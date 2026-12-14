@@ -1,3 +1,5 @@
+import { PDFDocument } from "pdf-lib";
+
 const CH = "https://find-and-update.company-information.service.gov.uk";
 
 const FILING_KEYS = {
@@ -11,6 +13,13 @@ const FILING_KEYS = {
 };
 
 const EVIDENCE_ORDER = ["incorporation", "change_of_name", "registered_office", "psc"];
+
+/** The certificate or notice is page 1. The rest of these filings is the application and articles. */
+const FIRST_PAGE_KEYS = new Set(["incorporation", "change_of_name", "registered_office"]);
+
+export function keepsFirstPageOnly(key) {
+  return FIRST_PAGE_KEYS.has(key);
+}
 
 const FILING_LABELS = {
   incorporation: "Certificate of incorporation",
@@ -294,4 +303,14 @@ export async function downloadFiling(url) {
     throw new Error("Companies House did not return a PDF for that filing");
   }
   return bytes;
+}
+
+/** Keep the certificate or notice. Later pages are the application and articles. */
+export async function firstPageOnly(bytes) {
+  const src = await PDFDocument.load(bytes);
+  if (src.getPageCount() <= 1) return bytes;
+  const out = await PDFDocument.create();
+  const [page] = await out.copyPages(src, [0]);
+  out.addPage(page);
+  return Buffer.from(await out.save());
 }

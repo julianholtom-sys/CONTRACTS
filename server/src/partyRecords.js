@@ -2,7 +2,14 @@ import fs from "node:fs";
 import { db, newId, now } from "./db.js";
 import { FOUR_WAY_UPLOADS, INSURANCE_POLICIES, PARTY_LABELS, PARTY_UPLOADS, SIGNING_UPLOADS } from "./parties.js";
 import { dropSignatureIfSignerChanged, signatureView } from "./savedSignatures.js";
-import { downloadFiling, fetchCompanyRecord, filingLabel, normaliseCompanyNumber } from "./companiesHouse.js";
+import {
+  downloadFiling,
+  fetchCompanyRecord,
+  filingLabel,
+  firstPageOnly,
+  keepsFirstPageOnly,
+  normaliseCompanyNumber,
+} from "./companiesHouse.js";
 import { screenNames } from "./sanctions.js";
 import { absolutePath, writeBytes } from "./storage.js";
 
@@ -302,7 +309,8 @@ export async function refreshPartyRegistry(partyId) {
   const failures = [];
   for (const filing of record.filings) {
     try {
-      const bytes = await downloadFiling(filing.pdfUrl);
+      let bytes = await downloadFiling(filing.pdfUrl);
+      if (keepsFirstPageOnly(filing.key)) bytes = await firstPageOnly(bytes);
       const stored = writeBytes("registry", `${partyId}-${filing.type}-${storedName(filing)}.pdf`, bytes);
       db.prepare(
         `INSERT INTO party_files (
