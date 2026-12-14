@@ -559,6 +559,16 @@ const RECORDED_CONTRACTORS = [
     signer_role: "director",
     signer_email: "",
   },
+  {
+    brokerSlug: "es-management",
+    company_name: "ASHWORTH PROJECTS INC LTD (trading as Ashworth)",
+    normal_name: "Ashworth",
+    company_number: "17065795",
+    registered_office: "46 The Priory Queensway, Birmingham, England, B4 7LR",
+    signer_name: "Oksana Matijosiute",
+    signer_role: "director",
+    signer_email: "",
+  },
 ];
 
 async function ensureRecordedContractors() {
