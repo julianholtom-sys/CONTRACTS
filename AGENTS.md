@@ -25,7 +25,7 @@ Use the latest **Claude Opus** for product work on this app, with thinking on. U
 ## Stack
 
 - Monorepo: `client/` (Vite React), `server/` (Express + `node:sqlite`).
-- Data: `server/data/attest.sqlite`, files under `server/data/files/`.
+- Data: `server/data/attest.sqlite`, files under `server/data/files/`. There is one database, and it is that file in `C:\Users\Shadow\Documents\Attest` on the PC. Do not run `npm start` anywhere else: a start with no database there refuses to create one. Commit `server/data` from that PC only, after `node scripts/publish-database.mjs` has moved the mailbox password into `server/data/smtp-pass.txt` (that file is not committed). Never commit a database created on another machine.
 - Mail: the compliance company SMTP (Google Workspace / Gmail App Password), or Outlook on Windows as a fallback. Brokers do not send. Outbound mail is still logged in `outbound_emails`.
 - Prod-ish local: `npm run build && npm start` (API serves built UI on **8787**).
 

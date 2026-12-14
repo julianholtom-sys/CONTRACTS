@@ -1,12 +1,16 @@
 node_modules/
 dist/
-data/
-uploads/
+/data/
+/uploads/
 .env
 .env.local
 *.log
 .DS_Store
-server/data/
+# The database and uploaded files are part of the repo. Secrets stay on the PC.
+server/data/initial-admin.txt
+server/data/smtp-pass.txt
+server/data/*.sqlite-wal
+server/data/*.sqlite-shm
 .vite/
 coverage/
 client/test-results/

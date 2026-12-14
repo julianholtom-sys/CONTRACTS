@@ -36,7 +36,9 @@ loadEnvFile(path.join(repoRoot, "server", ".env"));
 export function smtpConfig(entity = {}) {
   const host = String(entity.smtp_host || process.env.SMTP_HOST || "").trim();
   const user = String(entity.smtp_user || process.env.SMTP_USER || "").trim();
-  const pass = String(entity.smtp_pass || process.env.SMTP_PASS || "").trim();
+  const passFile = path.join(repoRoot, "server", "data", "smtp-pass.txt");
+  const passFromFile = existsSync(passFile) ? readFileSync(passFile, "utf8").trim() : "";
+  const pass = String(entity.smtp_pass || process.env.SMTP_PASS || passFromFile || "").trim();
   const port = Number(entity.smtp_port || process.env.SMTP_PORT || 587);
   const from = String(process.env.SMTP_FROM || entity.from_address || user || "").trim();
   if (!host || !user || !pass) return null;
