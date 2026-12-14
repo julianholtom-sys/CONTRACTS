@@ -64,17 +64,13 @@ export function ensureRecordedCompliance() {
     if (empty(row.display_name)) patch.display_name = RECORDED.display_name;
     if (empty(row.legal_name)) patch.legal_name = RECORDED.legal_name;
     if (empty(row.from_address)) patch.from_address = RECORDED.from_address;
-    if (
-      empty(row.intro_email_text) ||
-      !/<(p|div|table)\b/i.test(row.intro_email_text) ||
-      /due diligence pack are sent/i.test(row.intro_email_text)
-    ) {
+    if (empty(row.intro_email_text)) {
       patch.intro_email_text = RECORDED.intro_email_text;
     }
     if (
       empty(row.email_signature_text) ||
       plainSignature(row.email_signature_html) ||
-      /logo-blue\.png|alt="Certus Check"/i.test(row.email_signature_html)
+      /logo-blue\.png/i.test(row.email_signature_html)
     ) {
       patch.email_signature_text = RECORDED.email_signature_text;
       patch.email_signature_html = RECORDED.email_signature_html;
