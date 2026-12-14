@@ -1,19 +1,5 @@
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { db, now } from "./db.js";
 import { smtpConfig } from "./smtp.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-function certusLogoSrc() {
-  const file = path.resolve(__dirname, "../../client/public/certus-check-logo.png");
-  try {
-    return `data:image/png;base64,${fs.readFileSync(file).toString("base64")}`;
-  } catch {
-    return "/certus-check-logo.png";
-  }
-}
 
 const ID = "default";
 
@@ -43,7 +29,7 @@ const RECORDED = {
     '<table cellpadding="0" cellspacing="0" border="0" style="font-family:Inter,Arial,Helvetica,sans-serif;color:#14151a;font-size:14px;line-height:1.45;">',
     "<tr>",
     '<td style="padding-right:16px;vertical-align:top;">',
-    `<a href="https://certus-check.com"><img src="${certusLogoSrc()}" alt="Certus Check" width="148" style="display:block;border:0;width:148px;height:auto;"></a>`,
+    '<a href="https://certus-check.com"><img src="/certus-check-logo.png" alt="Certus Check" width="148" style="display:block;border:0;width:148px;height:auto;"></a>',
     "</td>",
     '<td style="border-left:2px solid #003ea0;padding-left:16px;vertical-align:top;">',
     '<div style="font-size:16px;font-weight:600;color:#003ea0;">Marcus Jameson</div>',
@@ -88,7 +74,7 @@ export function ensureRecordedCompliance() {
     if (
       empty(row.email_signature_text) ||
       plainSignature(row.email_signature_html) ||
-      /logo-blue\.png/i.test(row.email_signature_html)
+      /logo-blue\.png|alt="Certus Check"/i.test(row.email_signature_html)
     ) {
       patch.email_signature_text = RECORDED.email_signature_text;
       patch.email_signature_html = RECORDED.email_signature_html;

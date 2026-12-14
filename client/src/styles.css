@@ -1008,8 +1008,16 @@ textarea:focus {
   font-size: 0.88rem;
 }
 
+.editor-field {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
 .gmail-signature-editor {
   min-height: 9rem;
+  max-height: 22rem;
   width: 100%;
   border: 1px solid var(--field-line);
   border-radius: 6px;
@@ -1018,6 +1026,7 @@ textarea:focus {
   color: var(--ink);
   font-weight: 500;
   overflow: auto;
+  cursor: text;
 }
 
 .gmail-signature-editor:focus {
