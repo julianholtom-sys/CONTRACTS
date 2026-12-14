@@ -1,5 +1,19 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { db, now } from "./db.js";
 import { smtpConfig } from "./smtp.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function certusLogoSrc() {
+  const file = path.resolve(__dirname, "../../client/public/certus-check-logo.png");
+  try {
+    return `data:image/png;base64,${fs.readFileSync(file).toString("base64")}`;
+  } catch {
+    return "/certus-check-logo.png";
+  }
+}
 
 const ID = "default";
 
@@ -11,7 +25,7 @@ const RECORDED = {
     '<div style="font-family:Inter,Arial,Helvetica,sans-serif;color:#14151a;font-size:15px;line-height:1.6;">',
     '<p style="margin:0 0 14px;">Good morning,</p>',
     '<p style="margin:0 0 14px;">I\'m <strong>Marcus Jameson</strong>, Compliance &amp; Contracts Manager of {{compliance_name}}, on behalf of <strong>{{broker_name}}</strong>.</p>',
-    '<p style="margin:0;">The contract and due diligence pack are sent for signature by {{other_parties}}.</p>',
+    '<p style="margin:0;">The contract is sent for signature by {{other_parties}}.</p>',
     "</div>",
   ].join(""),
   email_signature_text: [
@@ -29,7 +43,7 @@ const RECORDED = {
     '<table cellpadding="0" cellspacing="0" border="0" style="font-family:Inter,Arial,Helvetica,sans-serif;color:#14151a;font-size:14px;line-height:1.45;">',
     "<tr>",
     '<td style="padding-right:16px;vertical-align:top;">',
-    '<a href="https://certus-check.com"><img src="https://certus-check.com/brand/logo-blue.png" alt="Certus Check" width="148" style="display:block;border:0;width:148px;height:auto;"></a>',
+    `<a href="https://certus-check.com"><img src="${certusLogoSrc()}" alt="Certus Check" width="148" style="display:block;border:0;width:148px;height:auto;"></a>`,
     "</td>",
     '<td style="border-left:2px solid #003ea0;padding-left:16px;vertical-align:top;">',
     '<div style="font-size:16px;font-weight:600;color:#003ea0;">Marcus Jameson</div>',
@@ -64,10 +78,18 @@ export function ensureRecordedCompliance() {
     if (empty(row.display_name)) patch.display_name = RECORDED.display_name;
     if (empty(row.legal_name)) patch.legal_name = RECORDED.legal_name;
     if (empty(row.from_address)) patch.from_address = RECORDED.from_address;
-    if (empty(row.intro_email_text) || !/<(p|div|table)\b/i.test(row.intro_email_text)) {
+    if (
+      empty(row.intro_email_text) ||
+      !/<(p|div|table)\b/i.test(row.intro_email_text) ||
+      /due diligence pack are sent/i.test(row.intro_email_text)
+    ) {
       patch.intro_email_text = RECORDED.intro_email_text;
     }
-    if (empty(row.email_signature_text) || plainSignature(row.email_signature_html)) {
+    if (
+      empty(row.email_signature_text) ||
+      plainSignature(row.email_signature_html) ||
+      /logo-blue\.png/i.test(row.email_signature_html)
+    ) {
       patch.email_signature_text = RECORDED.email_signature_text;
       patch.email_signature_html = RECORDED.email_signature_html;
     }
