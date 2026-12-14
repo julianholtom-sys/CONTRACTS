@@ -25,7 +25,7 @@ Use the latest **Claude Opus** for product work on this app, with thinking on. U
 ## Stack
 
 - Monorepo: `client/` (Vite React), `server/` (Express + `node:sqlite`).
-- Data: `server/data/attest.sqlite`, files under `server/data/files/`.
+- Data: one folder. On Cursor that is `/cursor/stores/user/attest-data` (database and files), opened on every start so uploads survive a restart. On the Windows PC it is `server/data/attest.sqlite` and `server/data/files/`. The folder is not in git.
 - Mail: the compliance company SMTP (Google Workspace / Gmail App Password), or Outlook on Windows as a fallback. Brokers do not send. Outbound mail is still logged in `outbound_emails`.
 - Prod-ish local: `npm run build && npm start` (API serves built UI on **8787**).
 
