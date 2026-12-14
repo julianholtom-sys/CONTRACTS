@@ -579,6 +579,16 @@ const RECORDED_CONTRACTORS = [
     signer_role: "director",
     signer_email: "",
   },
+  {
+    brokerSlug: "es-management",
+    company_name: "AXIOM INC LIMITED (trading as Axiom)",
+    normal_name: "Axiom",
+    company_number: "16989885",
+    registered_office: "51 Borough High Street, London, England, SE1 1NB",
+    signer_name: "Victor Costiuc",
+    signer_role: "director",
+    signer_email: "",
+  },
 ];
 
 async function ensureRecordedContractors() {
