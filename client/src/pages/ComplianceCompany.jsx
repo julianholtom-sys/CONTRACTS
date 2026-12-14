@@ -45,7 +45,23 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  const previewBroker = brokerName || "the broker";
+  const [brokers, setBrokers] = useState([]);
+  const [previewBrokerId, setPreviewBrokerId] = useState("");
+
+  useEffect(() => {
+    if (brokerName) return;
+    api
+      .listEntities()
+      .then((rows) => {
+        const list = Array.isArray(rows) ? rows : [];
+        setBrokers(list);
+        setPreviewBrokerId((current) => current || list[0]?.id || "");
+      })
+      .catch(() => {});
+  }, [brokerName]);
+
+  const selectedBroker = brokers.find((broker) => broker.id === previewBrokerId);
+  const previewBroker = brokerName || selectedBroker?.display_name || "";
   const [previewShape, setPreviewShape] = useState("three");
   const preview = introForBroker(form.intro_email_text, previewBroker, {
     complianceName: form.display_name,
@@ -181,9 +197,8 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
           Write {"{{broker_name}}"} where the broker should be named and {"{{compliance_name}}"} for
           this company’s name. {"{{other_parties}}"} reads “the Contractor and the Client” on a 3-way
           contract and “the Contractor, the Supplier and the Client” on a 4-way. The greeting
-          becomes Good morning or Good afternoon from this computer’s clock. If the
-          broker’s name is missing, a line is added: this contract and due diligence
-          pack are sent on behalf of that broker.
+          becomes Good morning or Good afternoon from this computer’s clock. The
+          preview below uses the broker you pick.
         </p>
         <label>
           Intro text
@@ -192,6 +207,18 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
             onChange={({ html }) => setField("intro_email_text", html)}
           />
         </label>
+        {!brokerName && brokers.length > 0 ? (
+          <label>
+            Preview for
+            <select value={previewBrokerId} onChange={(e) => setPreviewBrokerId(e.target.value)}>
+              {brokers.map((broker) => (
+                <option key={broker.id} value={broker.id}>
+                  {broker.display_name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <label>
           Preview as
           <select value={previewShape} onChange={(e) => setPreviewShape(e.target.value)}>
@@ -200,7 +227,7 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
           </select>
         </label>
         <label>
-          How it reads for {previewBroker}
+          How it reads for {previewBroker || "a broker"}
           <div
             className="intro-preview"
             dangerouslySetInnerHTML={{

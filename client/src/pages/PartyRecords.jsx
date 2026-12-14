@@ -90,6 +90,7 @@ function PartyEditor({ kind, copy, id }) {
   const [details, setDetails] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [fetchNote, setFetchNote] = useState("");
   const [busy, setBusy] = useState("");
   const formRef = useRef(null);
 
@@ -157,23 +158,31 @@ function PartyEditor({ kind, copy, id }) {
   async function onFetch() {
     setBusy("fetch");
     setError("");
-    setNotice("Fetching Companies House and the UK Sanctions List…");
+    setNotice("");
+    setFetchNote("Fetching Companies House and the UK Sanctions List…");
     try {
-      const saved = await api.fetchPartyRegistry(record.id);
+      const typed = String(form.company_number || "").trim();
+      if (!typed) throw new Error("Add the company number first");
+      let current = record;
+      if (formDirty) {
+        current = await api.updateParty(record.id, form);
+        setRecord(current);
+        setForm(formFrom(current));
+      }
+      const saved = await api.fetchPartyRegistry(current.id);
       setRecord(saved);
-      setForm((current) => ({
-        ...current,
+      setForm((currentForm) => ({
+        ...currentForm,
         company_name: saved.company_name,
         company_number: saved.company_number,
       }));
-      setNotice(
+      setFetchNote(
         saved.registry?.error
           ? `Fetched with a warning: ${saved.registry.error}`
-          : "Updated."
+          : "Updated from Companies House."
       );
     } catch (err) {
-      setNotice("");
-      setError(err.message);
+      setFetchNote(err.message);
     } finally {
       setBusy("");
     }
@@ -342,6 +351,11 @@ function PartyEditor({ kind, copy, id }) {
             <button className="btn" type="button" disabled={Boolean(busy)} onClick={onFetch}>
               {busy === "fetch" ? "Fetching…" : "Fetch from Companies House"}
             </button>
+            {fetchNote ? (
+              <p className={fetchNote.startsWith("Fetched") || fetchNote.startsWith("Updated") || fetchNote.startsWith("Fetching") ? "meta" : "error"}>
+                {fetchNote}
+              </p>
+            ) : null}
             {record.companiesHouseFiles?.length ? (
               <ul className="audit-list">
                 {record.companiesHouseFiles.map((file) => (
