@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { db, newId, now } from "./db.js";
 import { FINAL_EVIDENCE, PARTY_LABELS } from "./parties.js";
 import { seedDefaultEmailTemplates } from "./mail.js";
@@ -198,6 +201,40 @@ export function ensureSigningEvidence() {
   ).run();
 }
 
+const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../client/public");
+
+function ensurePublishedLogo(entityId, fileName, label) {
+  if (!fileName) return;
+  const filePath = path.join(PUBLIC_DIR, fileName);
+  if (!fs.existsSync(filePath)) return;
+  const bytes = fs.readFileSync(filePath);
+  const stored = writeBytes("assets", `${entityId}-logo.png`, bytes);
+  const entity = db.prepare("SELECT * FROM entities WHERE id = ?").get(entityId);
+  const brand = JSON.parse(entity.brand_json || "{}");
+  const current = brand.logo_asset_id
+    ? db.prepare("SELECT * FROM entity_assets WHERE id = ?").get(brand.logo_asset_id)
+    : db
+        .prepare(
+          "SELECT * FROM entity_assets WHERE entity_id = ? AND kind = 'logo' AND is_active = 1 ORDER BY created_at DESC LIMIT 1"
+        )
+        .get(entityId);
+  let logoId = current?.id;
+  if (current) {
+    db.prepare(
+      "UPDATE entity_assets SET name = ?, storage_ref = ?, mime = ?, is_active = 1 WHERE id = ?"
+    ).run(`${label} logo`, stored.storageRef, "image/png", current.id);
+  } else {
+    logoId = newId();
+    db.prepare(
+      `INSERT INTO entity_assets (
+        id, entity_id, kind, name, storage_ref, mime, page_size, is_active, created_at
+      ) VALUES (?, ?, 'logo', ?, ?, 'image/png', 'A4', 1, ?)`
+    ).run(logoId, entityId, `${label} logo`, stored.storageRef, now());
+  }
+  brand.logo_asset_id = logoId;
+  db.prepare("UPDATE entities SET brand_json = ? WHERE id = ?").run(JSON.stringify(brand), entityId);
+}
+
 async function ensureEntityBrand(entityId, brandSpec) {
   const existing = db
     .prepare("SELECT id FROM entity_assets WHERE entity_id = ? LIMIT 1")
@@ -373,6 +410,7 @@ const COMPANY_DEFS = [
       secondary: "#101828",
       frontColor: [0.0, 0.455, 1.0],
       backColor: [0.063, 0.094, 0.157],
+      logo: "union-payroll-logo.png",
     },
     signatory: {
       name: "Vitalijs Silovs",
@@ -396,6 +434,7 @@ const COMPANY_DEFS = [
       frontColor: [0.239, 0.529, 0.78],
       backColor: [0.208, 0.208, 0.208],
       files: false,
+      logo: "es-management-logo.png",
     },
     signatory: {
       name: "Rizwan Bin Imtiaz",
@@ -492,16 +531,16 @@ async function ensureCompanies(userId) {
         backColor: def.brand.backColor,
       });
     } else {
+      const brand = JSON.parse(entity.brand_json || "{}");
+      brand.primary = def.brand.primary;
+      brand.secondary = def.brand.secondary;
+      brand.font = brand.font || "Manrope";
       db.prepare("UPDATE entities SET brand_json = ? WHERE id = ?").run(
-        JSON.stringify({
-          primary: def.brand.primary,
-          secondary: def.brand.secondary,
-          logo_asset_id: null,
-          font: "Manrope",
-        }),
+        JSON.stringify(brand),
         entity.id
       );
     }
+    ensurePublishedLogo(entity.id, def.brand.logo, def.display_name);
     if (def.signatory) {
       saveBrokerSignatory(entity.id, {
         signer_name: def.signatory.name,
