@@ -7,16 +7,27 @@ import {
   textToSimpleHtml,
 } from "./gmailSignature.js";
 
-export default function GmailSignatureEditor({ html, onChange, resolveImages }) {
+export default function GmailSignatureEditor({
+  html,
+  onChange,
+  resolveImages,
+  placeholder = "Paste your Gmail signature here…",
+  label = "Gmail signature",
+}) {
   const ref = useRef(null);
   const lastSet = useRef("");
+  const applying = useRef(false);
+  const applied = useRef(false);
 
   useEffect(() => {
     if (!ref.current) return;
     const next = html || "";
-    if (next !== lastSet.current) {
+    if (!applied.current || next !== lastSet.current) {
+      applying.current = true;
       ref.current.innerHTML = next;
       lastSet.current = next;
+      applying.current = false;
+      applied.current = true;
     }
   }, [html]);
 
@@ -50,8 +61,10 @@ export default function GmailSignatureEditor({ html, onChange, resolveImages }) 
   }
 
   function onInput() {
-    if (!ref.current) return;
-    emit(ref.current.innerHTML);
+    if (!applied.current || applying.current || !ref.current) return;
+    const next = ref.current.innerHTML;
+    if (next === lastSet.current) return;
+    emit(next);
   }
 
   return (
@@ -63,8 +76,8 @@ export default function GmailSignatureEditor({ html, onChange, resolveImages }) 
       tabIndex={0}
       role="textbox"
       aria-multiline="true"
-      aria-label="Gmail signature"
-      data-placeholder="Paste your Gmail signature here…"
+      aria-label={label}
+      data-placeholder={placeholder}
       onPaste={onPaste}
       onInput={onInput}
     />
