@@ -549,6 +549,16 @@ const RECORDED_CONTRACTORS = [
     signer_role: "director",
     signer_email: "",
   },
+  {
+    brokerSlug: "union-payroll",
+    company_name: "MILMAN SERVICES LTD (trading as Milman Services)",
+    normal_name: "Milman Services",
+    company_number: "17262522",
+    registered_office: "36-38 Cornhill, London, England, EC3V 3NG",
+    signer_name: "Roberts Supruns",
+    signer_role: "director",
+    signer_email: "",
+  },
 ];
 
 async function ensureRecordedContractors() {
