@@ -2,10 +2,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolveDataDir } from "./dataDir.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const DATA_DIR = path.resolve(__dirname, "../data");
+export const DATA_DIR = resolveDataDir();
 export const DB_PATH = path.join(DATA_DIR, "attest.sqlite");
 
 fs.mkdirSync(DATA_DIR, { recursive: true });

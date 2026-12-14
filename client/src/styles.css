@@ -896,6 +896,22 @@ textarea:focus {
   box-shadow: 0 0 0 2px rgba(0, 116, 255, 0.25);
 }
 
+.sig-upload {
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.sig-upload img {
+  display: block;
+  max-width: 100%;
+  max-height: 4.25rem;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
 .sig-file {
   display: inline-flex;
   font-size: 1rem;
@@ -903,6 +919,43 @@ textarea:focus {
 
 .sig-file input[type="file"] {
   display: none;
+}
+
+.doc-upload {
+  position: relative;
+  display: grid;
+  gap: 0.45rem;
+  justify-items: start;
+}
+
+.doc-upload-thumb {
+  display: block;
+  max-width: min(280px, 100%);
+  max-height: 140px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.4rem;
+}
+
+.doc-upload-pdf {
+  width: min(280px, 100%);
+  height: 160px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.doc-upload-pdf iframe {
+  display: block;
+  width: 100%;
+  height: 220px;
+  border: 0;
+  pointer-events: none;
 }
 
 .sig-preview {
@@ -955,8 +1008,16 @@ textarea:focus {
   font-size: 0.88rem;
 }
 
+.editor-field {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
 .gmail-signature-editor {
   min-height: 9rem;
+  max-height: 22rem;
   width: 100%;
   border: 1px solid var(--field-line);
   border-radius: 6px;
@@ -965,6 +1026,7 @@ textarea:focus {
   color: var(--ink);
   font-weight: 500;
   overflow: auto;
+  cursor: text;
 }
 
 .gmail-signature-editor:focus {

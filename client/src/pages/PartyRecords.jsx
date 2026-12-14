@@ -90,6 +90,7 @@ function PartyEditor({ kind, copy, id }) {
   const [details, setDetails] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [fetchNote, setFetchNote] = useState("");
   const [busy, setBusy] = useState("");
   const formRef = useRef(null);
 
@@ -157,23 +158,31 @@ function PartyEditor({ kind, copy, id }) {
   async function onFetch() {
     setBusy("fetch");
     setError("");
-    setNotice("Fetching Companies House and the UK Sanctions List…");
+    setNotice("");
+    setFetchNote("Fetching Companies House and the UK Sanctions List…");
     try {
-      const saved = await api.fetchPartyRegistry(record.id);
+      const typed = String(form.company_number || "").trim();
+      if (!typed) throw new Error("Add the company number first");
+      let current = record;
+      if (formDirty) {
+        current = await api.updateParty(record.id, form);
+        setRecord(current);
+        setForm(formFrom(current));
+      }
+      const saved = await api.fetchPartyRegistry(current.id);
       setRecord(saved);
-      setForm((current) => ({
-        ...current,
+      setForm((currentForm) => ({
+        ...currentForm,
         company_name: saved.company_name,
         company_number: saved.company_number,
       }));
-      setNotice(
+      setFetchNote(
         saved.registry?.error
           ? `Fetched with a warning: ${saved.registry.error}`
-          : "Updated."
+          : "Updated from Companies House."
       );
     } catch (err) {
-      setNotice("");
-      setError(err.message);
+      setFetchNote(err.message);
     } finally {
       setBusy("");
     }
@@ -284,7 +293,7 @@ function PartyEditor({ kind, copy, id }) {
           <section className="panel" style={{ marginTop: "1rem" }}>
             <h2>Companies House and sanctions</h2>
             <p className="muted">
-              Fetches the incorporation, name changes, latest registered office, current PSC notices, directors and a sanctions search.
+              Fetches the first page of the incorporation certificate, each change of name and the latest registered office, plus current PSC notices, directors and a sanctions search.
             </p>
             {record.registry?.fetched_at ? (
               <p className="meta">
@@ -339,9 +348,17 @@ function PartyEditor({ kind, copy, id }) {
                 ))}
               </ul>
             ) : null}
+            {(record.signingUploads || []).map((item) => (
+              <UploadRow key={item.key} partyId={record.id} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
+            ))}
             <button className="btn" type="button" disabled={Boolean(busy)} onClick={onFetch}>
               {busy === "fetch" ? "Fetching…" : "Fetch from Companies House"}
             </button>
+            {fetchNote ? (
+              <p className={fetchNote.startsWith("Fetched") || fetchNote.startsWith("Updated") || fetchNote.startsWith("Fetching") ? "meta" : "error"}>
+                {fetchNote}
+              </p>
+            ) : null}
             {record.companiesHouseFiles?.length ? (
               <ul className="audit-list">
                 {record.companiesHouseFiles.map((file) => (
@@ -358,7 +375,7 @@ function PartyEditor({ kind, copy, id }) {
           <section className="panel form-grid" style={{ marginTop: "1rem" }}>
             <h2>Documents to add</h2>
             {record.uploads.map((item) => (
-              <UploadRow key={item.key} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
+              <UploadRow key={item.key} partyId={record.id} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
             ))}
           </section>
           {record.fourWayUploads?.length ? (
@@ -366,7 +383,7 @@ function PartyEditor({ kind, copy, id }) {
               <h2>On a 4-way</h2>
               <p className="muted">From this contractor’s Employers’ Liability policy.</p>
               {record.fourWayUploads.map((item) => (
-                <UploadRow key={item.key} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
+                <UploadRow key={item.key} partyId={record.id} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
               ))}
             </section>
           ) : null}
@@ -383,9 +400,6 @@ function PartyEditor({ kind, copy, id }) {
               signature={record.signature}
               onSaved={setRecord}
             />
-            {record.signingUploads.map((item) => (
-              <UploadRow key={item.key} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
-            ))}
           </section>
         </>
       ) : null}
@@ -394,28 +408,57 @@ function PartyEditor({ kind, copy, id }) {
   );
 }
 
-function UploadRow({ item, disabled, onUpload }) {
+function isImageFile(file) {
+  const mime = String(file?.mime || "").toLowerCase();
+  const name = String(file?.original_name || "");
+  return mime.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(name);
+}
+
+function isPdfFile(file) {
+  const mime = String(file?.mime || "").toLowerCase();
+  const name = String(file?.original_name || "").toLowerCase();
+  return mime.includes("pdf") || name.endsWith(".pdf");
+}
+
+function UploadRow({ partyId, item, disabled, onUpload }) {
+  const inputRef = useRef(null);
+  const file = item.file;
+  const previewUrl = file ? api.partyFileUrl(partyId, file.id) : "";
   return (
-    <div>
+    <div className="doc-upload">
       <strong>
         {item.label}{" "}
-        <span className={`badge ${item.file ? "completed" : "draft"}`}>{item.file ? "on file" : "needed"}</span>
+        <span className={`badge ${file ? "completed" : "draft"}`}>{file ? "on file" : "needed"}</span>
       </strong>
-      {item.file ? <p className="meta">{item.file.original_name}</p> : null}
-      <label className="muted">
-        {item.file ? "Replace" : "Upload"}
-        <input
-          type="file"
-          accept=".pdf,.png,.jpg,.jpeg"
-          aria-label={`${item.file ? "Replace" : "Upload"} ${item.label}`}
-          disabled={disabled}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) onUpload(item.key, file);
-          }}
-        />
-      </label>
+      {file && isImageFile(file) ? (
+        <img className="doc-upload-thumb" src={previewUrl} alt={file.original_name || item.label} />
+      ) : null}
+      {file && isPdfFile(file) ? (
+        <div className="doc-upload-pdf">
+          <iframe
+            title={file.original_name || item.label}
+            src={`${previewUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
+          />
+        </div>
+      ) : null}
+      {file ? <p className="meta">{file.original_name}</p> : null}
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".pdf,.png,.jpg,.jpeg"
+        aria-label={`${file ? "Replace" : "Add"} ${item.label}`}
+        disabled={disabled}
+        onChange={(e) => {
+          const next = e.target.files?.[0];
+          e.target.value = "";
+          if (next) onUpload(item.key, next);
+        }}
+      />
+      {file && previewUrl ? (
+        <a className="btn secondary" href={previewUrl} target="_blank" rel="noreferrer">
+          Open
+        </a>
+      ) : null}
     </div>
   );
 }

@@ -7,11 +7,15 @@ const RECORDED = {
   display_name: "Certus Check",
   legal_name: "Certus Check",
   from_address: "info@certus-check.com",
+  smtp_host: "smtp.gmail.com",
+  smtp_port: 587,
+  smtp_user: "info@certus-check.com",
+  smtp_provider: "gmail",
   intro_email_text: [
     '<div style="font-family:Inter,Arial,Helvetica,sans-serif;color:#14151a;font-size:15px;line-height:1.6;">',
     '<p style="margin:0 0 14px;">Good morning,</p>',
     '<p style="margin:0 0 14px;">I\'m <strong>Marcus Jameson</strong>, Compliance &amp; Contracts Manager of {{compliance_name}}, on behalf of <strong>{{broker_name}}</strong>.</p>',
-    '<p style="margin:0;">The contract and due diligence pack are sent for signature by {{other_parties}}.</p>',
+    '<p style="margin:0;">The contract is sent for signature by {{other_parties}}.</p>',
     "</div>",
   ].join(""),
   email_signature_text: [
@@ -29,7 +33,7 @@ const RECORDED = {
     '<table cellpadding="0" cellspacing="0" border="0" style="font-family:Inter,Arial,Helvetica,sans-serif;color:#14151a;font-size:14px;line-height:1.45;">',
     "<tr>",
     '<td style="padding-right:16px;vertical-align:top;">',
-    '<a href="https://certus-check.com"><img src="https://certus-check.com/brand/logo-blue.png" alt="Certus Check" width="148" style="display:block;border:0;width:148px;height:auto;"></a>',
+    '<a href="https://certus-check.com"><img src="/certus-check-logo.png" alt="Certus Check" width="148" style="display:block;border:0;width:148px;height:auto;"></a>',
     "</td>",
     '<td style="border-left:2px solid #003ea0;padding-left:16px;vertical-align:top;">',
     '<div style="font-size:16px;font-weight:600;color:#003ea0;">Marcus Jameson</div>',
@@ -45,9 +49,11 @@ const RECORDED = {
   ].join(""),
 };
 
-function plainSignature(html) {
-  const value = String(html || "");
-  return !value.trim() || (!/<table\b/i.test(value) && !/<img\b/i.test(value));
+function blankHtml(value) {
+  return !String(value || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .trim();
 }
 
 /** Fill an empty compliance company with the details on record. Never writes a mailbox password. */
@@ -64,10 +70,14 @@ export function ensureRecordedCompliance() {
     if (empty(row.display_name)) patch.display_name = RECORDED.display_name;
     if (empty(row.legal_name)) patch.legal_name = RECORDED.legal_name;
     if (empty(row.from_address)) patch.from_address = RECORDED.from_address;
-    if (empty(row.intro_email_text) || !/<(p|div|table)\b/i.test(row.intro_email_text)) {
+    if (empty(row.smtp_host)) patch.smtp_host = RECORDED.smtp_host;
+    if (!row.smtp_port) patch.smtp_port = RECORDED.smtp_port;
+    if (empty(row.smtp_user)) patch.smtp_user = RECORDED.smtp_user;
+    if (empty(row.smtp_provider)) patch.smtp_provider = RECORDED.smtp_provider;
+    if (blankHtml(row.intro_email_text)) {
       patch.intro_email_text = RECORDED.intro_email_text;
     }
-    if (empty(row.email_signature_text) || plainSignature(row.email_signature_html)) {
+    if (blankHtml(row.email_signature_html) || /logo-blue\.png/i.test(row.email_signature_html || "")) {
       patch.email_signature_text = RECORDED.email_signature_text;
       patch.email_signature_html = RECORDED.email_signature_html;
     }
@@ -80,6 +90,10 @@ export function ensureRecordedCompliance() {
     company_number: "",
     registered_office: "",
     from_address: RECORDED.from_address,
+    smtp_host: RECORDED.smtp_host,
+    smtp_port: RECORDED.smtp_port,
+    smtp_user: RECORDED.smtp_user,
+    smtp_provider: RECORDED.smtp_provider,
     intro_email_text: RECORDED.intro_email_text,
     email_signature_text: RECORDED.email_signature_text,
     email_signature_html: RECORDED.email_signature_html,
@@ -176,7 +190,11 @@ export function saveComplianceCompany(input = {}) {
     String(input.company_number ?? current.company_number ?? "").trim(),
     String(input.registered_office ?? current.registered_office ?? "").trim(),
     String(input.from_address ?? current.from_address ?? "").trim(),
-    input.intro_email_text != null ? String(input.intro_email_text) : current.intro_email_text,
+    input.intro_email_text != null && !blankHtml(input.intro_email_text)
+      ? String(input.intro_email_text)
+      : blankHtml(current.intro_email_text)
+        ? RECORDED.intro_email_text
+        : current.intro_email_text,
     input.email_signature_html != null && String(input.email_signature_html).trim()
       ? String(input.email_signature_html)
       : signatureHtml(signatureText),
