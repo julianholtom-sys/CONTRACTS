@@ -414,6 +414,12 @@ function isImageFile(file) {
   return mime.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(name);
 }
 
+function isPdfFile(file) {
+  const mime = String(file?.mime || "").toLowerCase();
+  const name = String(file?.original_name || "").toLowerCase();
+  return mime.includes("pdf") || name.endsWith(".pdf");
+}
+
 function UploadRow({ partyId, item, disabled, onUpload }) {
   const inputRef = useRef(null);
   const file = item.file;
@@ -426,6 +432,14 @@ function UploadRow({ partyId, item, disabled, onUpload }) {
       </strong>
       {file && isImageFile(file) ? (
         <img className="doc-upload-thumb" src={previewUrl} alt={file.original_name || item.label} />
+      ) : null}
+      {file && isPdfFile(file) ? (
+        <div className="doc-upload-pdf">
+          <iframe
+            title={file.original_name || item.label}
+            src={`${previewUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
+          />
+        </div>
       ) : null}
       {file ? <p className="meta">{file.original_name}</p> : null}
       <div>
