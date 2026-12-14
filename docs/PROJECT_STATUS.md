@@ -1,6 +1,6 @@
 # Attest — project status
 
-Last updated: 2026-12-09
+Last updated: 2026-12-14
 
 This file is the **cross-device continuity log**. Chat history does not reliably travel between phone and desktop agents. Keep this (and `AGENTS.md`) current in git.
 
@@ -23,6 +23,7 @@ Parent brand / sending company context: **Union Payroll** — https://union-payr
 - To look at it: `git checkout v1.0`. To put `main` back to it without rewriting history: `git revert --no-commit v1.0..HEAD`, then commit and push (never force-push).
 - The database and uploaded files are not in git. A snapshot of `server/data` taken at v1.0 is on the Windows PC at `C:\Users\Shadow\Documents\Attest-backups\v1.0\data`. It holds the SMTP credentials, so never commit it. To restore: stop the server, then copy it over `server/data`.
 - A new database creates both brokers and Certus Check (9 Dec 2026): Union Payroll with Vitalijs Silovs, E Street Management Ltd (15936235, 10 Beaufort Court, Admirals Way, London, E14 9XL) with Rizwan Bin Imtiaz, and the Certus Check name, from address, intro and plain-text signature. The Word contracts, packs and covers are the files in `server/data` on the PC at `C:\Users\Shadow\Documents\Attest`. Those files are not in git.
+- Brand marks (14 Dec 2026): Union Payroll’s mark is `client/public/union-payroll-logo.png` (the same mark as union-payroll.ltd). E Street Management’s mark is `client/public/es-management-logo.png`, taken from the logo published on es.management. A new database copies both onto the broker records. The directors’ signature images saved on 26 Nov 2026 stay in `server/data/files/signatures` on the PC and are not in git.
 
 ## Working product model
 
@@ -36,7 +37,7 @@ Broker setup is where company details, the front cover, the back cover, and the 
 
 ### Companies
 
-- **Real versus test (user, 2026-11-26):** only the brokers are real: Union Payroll (signatory Vitalijs Silovs) and E Street Management (signatory Rizwan Bin Imtiaz). Every contractor, supplier and client record, and every contract, is test data. MISSIONOPSAI LTD, ARC RISK MODELS LIMITED and DEVI MATA LTD are live Companies House companies used only for testing (test emails, placeholder documents, item 21); Contoso, Northwind and Bailey are samples. Their signatories are not people to collect signatures or IDs from, and they are not real to-dos.
+- **Real versus test (user, 2026-11-26, contractors per broker 2026-12-14):** the brokers are real: Union Payroll (signatory Vitalijs Silovs) and E Street Management (signatory Rizwan Bin Imtiaz). A contractor belongs to one broker, and on a 4-way the supplier does too. Union Payroll’s contractors are Ravelin Capital Group Limited, company number 15556240, trading as Ravelin, director Edgars Smigs, and Milman Services Ltd, company number 17262522, trading as Milman Services, director Roberts Supruns. E Street Management’s contractors are Ashworth Projects Inc Ltd, company number 17065795, trading as Ashworth, director Oksana Matijosiute, Northfield Inc Limited, company number 16658191, trading as Northfield Services, director Normunds Stepins, and Axiom Inc Limited, company number 16989885, trading as Axiom, director Victor Costiuc (Companies House). Their signatory emails are not on the public record. Other contractor, supplier and client records, and every contract, are test data. MISSIONOPSAI LTD, ARC RISK MODELS LIMITED and DEVI MATA LTD are live Companies House companies used only for testing (test emails, placeholder documents, item 21); Contoso, Northwind and Bailey are samples. Their signatories are not people to collect signatures or IDs from, and they are not real to-dos.
 - Brokers: **Union Payroll** and, from 2026-11-26, **E Street Management** (local database only; demo companies Acme / Northwind / Contoso / Fabrikam / Adventure Works are retired / soft-deleted).
 - Legal profile for Union: **UNION WORK SERVICES LIMITED (trading as Union Payroll)**, company number **16734536**, registered office International House, 22-28 Wood Street, Doncaster, United Kingdom, DN1 3LW; contact `hello@union-payroll.ltd`.
 - Legal profile for E Street: **E Street Management Ltd**, company number **15936235**, registered office 10 Beaufort Court, Admirals Way, London, E14 9XL (from the user’s sample, matches Companies House); no VAT number on record.
@@ -324,6 +325,8 @@ Rules of the road:
 - [x] Sanctions annex date: the search is dated the day the broker checked it (user decision 26/11, item 38).
 - [ ] Union Payroll to have the supply chain liable-party wording confirmed by a tax adviser (brief section 2.1).
 - [ ] Enter the real PAYE reference and insurance details on real company records (the test records carry placeholder values).
+- [x] Each supplier on a 4-way belongs to one broker (user decision, 14 Dec 2026). The lists stay empty until the companies are supplied.
+- [x] Each contractor belongs to one broker (user decision, 14 Dec 2026). Union Payroll’s contractors are Ravelin Capital Group Limited (15556240, trading as Ravelin) and Milman Services Ltd (17262522, trading as Milman Services). E Street Management’s contractors are Ashworth Projects Inc Ltd (17065795, trading as Ashworth), Northfield Inc Limited (16658191, trading as Northfield Services) and Axiom Inc Limited (16989885, trading as Axiom). Companies House filings and the sanctions check are fetched onto each record. VAT, insurance, bank, payslip, payroll chain and director ID stay empty until the files are supplied. The directors’ emails were not on Companies House.
 
 ## Continuity for humans (any device)
 
