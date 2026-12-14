@@ -23,6 +23,7 @@ Parent brand / sending company context: **Union Payroll** — https://union-payr
 - To look at it: `git checkout v1.0`. To put `main` back to it without rewriting history: `git revert --no-commit v1.0..HEAD`, then commit and push (never force-push).
 - The database and uploaded files are not in git. A snapshot of `server/data` taken at v1.0 is on the Windows PC at `C:\Users\Shadow\Documents\Attest-backups\v1.0\data`. It holds the SMTP credentials, so never commit it. To restore: stop the server, then copy it over `server/data`.
 - A new database creates both brokers and Certus Check (9 Dec 2026): Union Payroll with Vitalijs Silovs, E Street Management Ltd (15936235, 10 Beaufort Court, Admirals Way, London, E14 9XL) with Rizwan Bin Imtiaz, and the Certus Check name, from address, intro and plain-text signature. The Word contracts, packs and covers are the files in `server/data` on the PC at `C:\Users\Shadow\Documents\Attest`. Those files are not in git.
+- Brand marks (14 Dec 2026): Union Payroll’s mark is `client/public/union-payroll-logo.png` (the same mark as union-payroll.ltd). E Street Management’s mark is `client/public/es-management-logo.png`, taken from the logo published on es.management. A new database copies both onto the broker records. The directors’ signature images saved on 26 Nov 2026 stay in `server/data/files/signatures` on the PC and are not in git.
 
 ## Working product model
 
