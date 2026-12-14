@@ -30,7 +30,7 @@ export function otherParties(partyShape) {
 export function introForBroker(text, brokerName, { complianceName = "", partyShape = "three", date = new Date() } = {}) {
   const broker = String(brokerName || "").trim();
   const named = applyIntroTimeOfDay(text, date)
-    .replace(/\{\{\s*broker_name\s*\}\}/gi, () => broker)
+    .replace(/\{\{\s*broker_name\s*\}\}/gi, () => broker || "{{broker_name}}")
     .replace(/\{\{\s*compliance_name\s*\}\}/gi, () => String(complianceName || "").trim())
     .replace(/\{\{\s*other_parties\s*\}\}/gi, () => otherParties(partyShape));
   if (!broker || named.toLowerCase().includes(broker.toLowerCase())) return named.trim();
