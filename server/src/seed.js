@@ -569,6 +569,16 @@ const RECORDED_CONTRACTORS = [
     signer_role: "director",
     signer_email: "",
   },
+  {
+    brokerSlug: "es-management",
+    company_name: "NORTHFIELD INC LIMITED (trading as Northfield Services)",
+    normal_name: "Northfield Services",
+    company_number: "16658191",
+    registered_office: "22-28 Wood Street, Doncaster, South Yorkshire, England, DN1 3LW",
+    signer_name: "Normunds Stepins",
+    signer_role: "director",
+    signer_email: "",
+  },
 ];
 
 async function ensureRecordedContractors() {
