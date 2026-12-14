@@ -1,6 +1,6 @@
 # Attest — project status
 
-Last updated: 2026-12-09
+Last updated: 2026-12-14
 
 This file is the **cross-device continuity log**. Chat history does not reliably travel between phone and desktop agents. Keep this (and `AGENTS.md`) current in git.
 
@@ -36,7 +36,7 @@ Broker setup is where company details, the front cover, the back cover, and the 
 
 ### Companies
 
-- **Real versus test (user, 2026-11-26):** only the brokers are real: Union Payroll (signatory Vitalijs Silovs) and E Street Management (signatory Rizwan Bin Imtiaz). Every contractor, supplier and client record, and every contract, is test data. MISSIONOPSAI LTD, ARC RISK MODELS LIMITED and DEVI MATA LTD are live Companies House companies used only for testing (test emails, placeholder documents, item 21); Contoso, Northwind and Bailey are samples. Their signatories are not people to collect signatures or IDs from, and they are not real to-dos.
+- **Real versus test (user, 2026-11-26, contractors per broker 2026-12-14):** the brokers are real: Union Payroll (signatory Vitalijs Silovs) and E Street Management (signatory Rizwan Bin Imtiaz). A contractor belongs to one broker. Union Payroll’s contractor is Ravelin Capital Group Limited, company number 15556240, trading as Ravelin, director Edgars Smigs (Companies House). Its signatory email is not on the public record. Other contractor, supplier and client records, and every contract, are test data. MISSIONOPSAI LTD, ARC RISK MODELS LIMITED and DEVI MATA LTD are live Companies House companies used only for testing (test emails, placeholder documents, item 21); Contoso, Northwind and Bailey are samples. Their signatories are not people to collect signatures or IDs from, and they are not real to-dos.
 - Brokers: **Union Payroll** and, from 2026-11-26, **E Street Management** (local database only; demo companies Acme / Northwind / Contoso / Fabrikam / Adventure Works are retired / soft-deleted).
 - Legal profile for Union: **UNION WORK SERVICES LIMITED (trading as Union Payroll)**, company number **16734536**, registered office International House, 22-28 Wood Street, Doncaster, United Kingdom, DN1 3LW; contact `hello@union-payroll.ltd`.
 - Legal profile for E Street: **E Street Management Ltd**, company number **15936235**, registered office 10 Beaufort Court, Admirals Way, London, E14 9XL (from the user’s sample, matches Companies House); no VAT number on record.
@@ -324,6 +324,7 @@ Rules of the road:
 - [x] Sanctions annex date: the search is dated the day the broker checked it (user decision 26/11, item 38).
 - [ ] Union Payroll to have the supply chain liable-party wording confirmed by a tax adviser (brief section 2.1).
 - [ ] Enter the real PAYE reference and insurance details on real company records (the test records carry placeholder values).
+- [x] Each contractor belongs to one broker (user decision, 14 Dec 2026). Union Payroll’s contractor is Ravelin Capital Group Limited (15556240, trading as Ravelin). Companies House filings and the sanctions check are fetched onto that record. VAT, insurance, bank, payslip, payroll chain and director ID stay empty until the files are supplied. The director’s email was not on Companies House.
 
 ## Continuity for humans (any device)
 

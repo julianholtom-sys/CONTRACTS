@@ -10,7 +10,7 @@ const COPY = {
     title: "Contractors",
     one: "Contractor",
     path: "/contractors",
-    intro: "Add the company number and the documents Companies House does not hold.",
+    intro: "Each contractor belongs to one broker. Add the company number and the documents Companies House does not hold.",
   },
   supplier: {
     title: "Suppliers",
@@ -38,6 +38,14 @@ function PartyList({ kind, copy }) {
       .catch((err) => setError(err.message));
   }, [kind]);
 
+  const groups = [];
+  for (const row of rows) {
+    const name = kind === "contractor" ? row.broker_name || "No broker" : "";
+    const group = groups.find((item) => item.name === name);
+    if (group) group.rows.push(row);
+    else groups.push({ name, rows: [row] });
+  }
+
   return (
     <div>
       <section className="hero-panel">
@@ -50,22 +58,25 @@ function PartyList({ kind, copy }) {
         </Link>
       </div>
       {error ? <p className="error">{error}</p> : null}
-      <div className="envelope-list">
-        {rows.map((row) => (
-          <div className="envelope-row" key={row.id}>
-            <Link to={`${copy.path}/${row.id}`} className="envelope-row-main">
-              <h3>
-                {row.company_name}
-                {row.is_sample ? " (sample)" : ""}
-              </h3>
-              <div className="meta">
-                {row.company_number || "No company number"} · {row.signer_name}
-                {row.uploadsComplete ? " · documents on file" : " · documents still needed"}
-              </div>
-            </Link>
-          </div>
-        ))}
-      </div>
+      {groups.map((group) => (
+        <div key={group.name || "all"} className="envelope-list">
+          {group.name ? <h2>{group.name}</h2> : null}
+          {group.rows.map((row) => (
+            <div className="envelope-row" key={row.id}>
+              <Link to={`${copy.path}/${row.id}`} className="envelope-row-main">
+                <h3>
+                  {row.company_name}
+                  {row.is_sample ? " (sample)" : ""}
+                </h3>
+                <div className="meta">
+                  {row.company_number || "No company number"} · {row.signer_name}
+                  {row.uploadsComplete ? " · documents on file" : " · documents still needed"}
+                </div>
+              </Link>
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -74,12 +85,21 @@ function PartyEditor({ kind, copy, id }) {
   const navigate = useNavigate();
   const isNew = id === "new";
   const [form, setForm] = useState(emptyParty());
+  const [entities, setEntities] = useState([]);
   const [record, setRecord] = useState(null);
   const [details, setDetails] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
   const formRef = useRef(null);
+
+  useEffect(() => {
+    if (kind !== "contractor") return;
+    api
+      .bootstrap()
+      .then((boot) => setEntities(boot.entities || []))
+      .catch(() => {});
+  }, [kind]);
 
   useEffect(() => {
     if (isNew) return;
@@ -186,6 +206,24 @@ function PartyEditor({ kind, copy, id }) {
       {notice ? <p className="meta">{notice}</p> : null}
       <form ref={formRef} className="panel form-grid" onSubmit={onSave}>
         <h2>Company</h2>
+        {kind === "contractor" ? (
+          <label>
+            Broker
+            <select
+              value={form.entity_id || ""}
+              onChange={(e) => setField("entity_id", e.target.value)}
+              required
+              disabled={!isNew && Boolean(record?.entity_id)}
+            >
+              <option value="">Choose a broker</option>
+              {entities.map((entity) => (
+                <option key={entity.id} value={entity.id}>
+                  {entity.display_name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <label>
           Company number
           <input
@@ -390,6 +428,7 @@ function formFrom(data) {
     signer_name: data.signer_name || "",
     signer_role: data.signer_role || "director",
     signer_email: data.signer_email || "",
+    entity_id: data.entity_id || "",
   };
 }
 
