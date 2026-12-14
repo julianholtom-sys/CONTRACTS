@@ -200,13 +200,13 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
           becomes Good morning or Good afternoon from this computer’s clock. The
           preview below uses the broker you pick.
         </p>
-        <label>
-          Intro text
+        <div className="editor-field">
+          <span>Intro text</span>
           <GmailSignatureEditor
             html={form.intro_email_text}
             onChange={({ html }) => setField("intro_email_text", html)}
           />
-        </label>
+        </div>
         {!brokerName && brokers.length > 0 ? (
           <label>
             Preview for
@@ -240,8 +240,8 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
           Paste from Gmail Settings → General → Signature. Formatting, links, and
           images are kept.
         </p>
-        <label>
-          Signature
+        <div className="editor-field">
+          <span>Signature</span>
           <GmailSignatureEditor
             html={form.email_signature_html}
             resolveImages={(url) =>
@@ -258,7 +258,7 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
               }))
             }
           />
-        </label>
+        </div>
         <label>
           Signature file (optional)
           <input

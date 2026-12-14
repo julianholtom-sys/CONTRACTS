@@ -28,24 +28,25 @@ export default function GmailSignatureEditor({ html, onChange, resolveImages }) 
     });
   }
 
-  async function onPaste(event) {
-    const files = collectClipboardImages(event.clipboardData);
-    const clipHtml = event.clipboardData.getData("text/html");
-    const clipText = event.clipboardData.getData("text/plain");
+  function onPaste(event) {
+    const clipboard = event.clipboardData;
+    if (!clipboard) return;
+    const files = collectClipboardImages(clipboard);
+    const clipHtml = clipboard.getData("text/html");
+    const clipText = clipboard.getData("text/plain");
     if (!clipHtml && !clipText && !files.length) return;
     event.preventDefault();
-    let nextHtml = clipHtml ? extractGmailFragment(clipHtml) : textToSimpleHtml(clipText);
-    if (files.length || /<img\b/i.test(nextHtml) || resolveImages) {
-      try {
-        nextHtml = await inlineSignatureImages(nextHtml, files, {
-          fetchRemote: resolveImages,
-        });
-      } catch {
-        /* keep the pasted HTML when an image cannot be inlined */
-      }
-    }
-    if (ref.current) ref.current.innerHTML = nextHtml;
-    emit(nextHtml, clipText || htmlToText(nextHtml));
+    const pasted = clipHtml ? extractGmailFragment(clipHtml) : textToSimpleHtml(clipText);
+    if (ref.current) ref.current.innerHTML = pasted;
+    emit(pasted, clipText || htmlToText(pasted));
+    if (!files.length && !/<img\b/i.test(pasted)) return;
+    inlineSignatureImages(pasted, files, { fetchRemote: resolveImages })
+      .then((inlined) => {
+        if (!ref.current || lastSet.current !== pasted || inlined === pasted) return;
+        ref.current.innerHTML = inlined;
+        emit(inlined, clipText || htmlToText(inlined));
+      })
+      .catch(() => {});
   }
 
   function onInput() {
@@ -59,6 +60,7 @@ export default function GmailSignatureEditor({ html, onChange, resolveImages }) 
       className="gmail-signature-editor"
       contentEditable
       suppressContentEditableWarning
+      tabIndex={0}
       role="textbox"
       aria-multiline="true"
       aria-label="Gmail signature"
