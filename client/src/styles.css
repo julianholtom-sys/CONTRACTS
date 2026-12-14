@@ -941,6 +941,23 @@ textarea:focus {
   padding: 0.4rem;
 }
 
+.doc-upload-pdf {
+  width: min(280px, 100%);
+  height: 160px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.doc-upload-pdf iframe {
+  display: block;
+  width: 100%;
+  height: 220px;
+  border: 0;
+  pointer-events: none;
+}
+
 .sig-preview {
   display: grid;
   gap: 0.35rem;
