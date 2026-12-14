@@ -1,6 +1,6 @@
 # Attest — project status
 
-Last updated: 2026-12-09
+Last updated: 2026-12-14
 
 This file is the **cross-device continuity log**. Chat history does not reliably travel between phone and desktop agents. Keep this (and `AGENTS.md`) current in git.
 
@@ -275,6 +275,8 @@ Rules of the road:
 - Phone tunnel is a Linux/tmux workflow (`attest-tunnel`); do not assume it is running on this Windows box. Live URL only in `TUNNEL_URL.txt` on the host that runs the tunnel.
 
 ## Known issues / next
+
+- Publishing Contract Builder looked for a folder named `public` after the build. The pages are written to `client/dist`. `vercel.json` sets that as the output directory (14 Dec 2026).
 
 - [x] Phone tunnel “No tunnel here” → stale `*.lhr.life` after restart; use `TUNNEL_URL.txt`.
 - [x] Continuity docs + `/update-project-status` slash entry.
