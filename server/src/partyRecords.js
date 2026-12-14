@@ -109,7 +109,34 @@ export function serializeRecord(row) {
     fourWayUploads: fourWayViews.some((item) => item.file) || onFourWay(row) ? fourWayViews : [],
     signingUploads: (SIGNING_UPLOADS[row.kind] || []).map(uploadView),
     signature: signatureView(row),
+    entity_id: row.entity_id || null,
+    broker_name: brokerName(row.entity_id),
   };
+}
+
+function brokerName(entityId) {
+  if (!entityId) return "";
+  return db.prepare("SELECT display_name FROM entities WHERE id = ?").get(entityId)?.display_name || "";
+}
+
+/** A trading-as name stays when Companies House returns the legal name it is based on. */
+function keptCompanyName(legalName, currentName) {
+  const current = String(currentName || "").trim();
+  const legal = String(legalName || "").trim();
+  const match = current.match(/^(.*?)\s*\(trading as [^)]+\)\s*$/i);
+  if (match && legal && match[1].trim().toLowerCase() === legal.toLowerCase()) return current;
+  return legal || current;
+}
+
+function ownedBrokerId(kind, input, existing) {
+  const label = kind === "supplier" ? "supplier" : "contractor";
+  const requested = input.entity_id || input.entityId || existing?.entity_id || "";
+  const broker = db.prepare("SELECT id FROM entities WHERE id = ? AND is_active = 1").get(requested);
+  if (!broker) throw new Error(`Choose the broker this ${label} belongs to`);
+  if (existing?.entity_id && existing.entity_id !== broker.id) {
+    throw new Error(`This ${label} belongs to another broker`);
+  }
+  return broker.id;
 }
 
 /** Whether this contractor is the Contractor on any 4-way contract. */
@@ -214,6 +241,10 @@ export function savePartyRecord(kind, input) {
     throw new Error("Role must be director, or authorised signatory");
   }
   if (!signerEmail.includes("@")) throw new Error("A valid email is required");
+  const entityId =
+    kind === "contractor" || kind === "supplier"
+      ? ownedBrokerId(kind, input, input.id ? partyRow(input.id) : null)
+      : null;
   if (input.id) {
     const existing = partyRow(input.id);
     if (!existing || existing.kind !== kind) throw new Error("Company record not found");
@@ -221,17 +252,17 @@ export function savePartyRecord(kind, input) {
     dropSignatureIfSignerChanged(existing, signerName);
     db.prepare(
       `UPDATE directory_parties
-       SET company_name = ?, company_number = ?, signer_name = ?, signer_role = ?, signer_email = ?, normal_name = ?
+       SET company_name = ?, company_number = ?, signer_name = ?, signer_role = ?, signer_email = ?, normal_name = ?, entity_id = ?
        WHERE id = ?`
-    ).run(companyName, companyNumber, signerName, signerRole, signerEmail, normalName, existing.id);
+    ).run(companyName, companyNumber, signerName, signerRole, signerEmail, normalName, entityId || existing.entity_id, existing.id);
     return serializeRecord(partyRow(existing.id));
   }
   const id = newId();
   db.prepare(
     `INSERT INTO directory_parties (
       id, kind, company_name, company_number, signer_name, signer_role, signer_email, normal_name, entity_id, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`
-  ).run(id, kind, companyName, companyNumber, signerName, signerRole, signerEmail, String(input.normal_name || "").trim(), now());
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(id, kind, companyName, companyNumber, signerName, signerRole, signerEmail, String(input.normal_name || "").trim(), entityId, now());
   return serializeRecord(partyRow(id));
 }
 
@@ -328,15 +359,14 @@ export async function refreshPartyRegistry(partyId) {
     now(),
     error
   );
-  if (record.profile.legalName && record.profile.legalName !== party.company_name) {
-    db.prepare("UPDATE directory_parties SET company_name = ?, company_number = ? WHERE id = ?").run(
-      record.profile.legalName,
-      number,
-      partyId
-    );
-  } else {
-    db.prepare("UPDATE directory_parties SET company_number = ? WHERE id = ?").run(number, partyId);
-  }
+  db.prepare(
+    "UPDATE directory_parties SET company_name = ?, company_number = ?, registered_office = ? WHERE id = ?"
+  ).run(
+    keptCompanyName(record.profile.legalName, party.company_name),
+    number,
+    record.profile.registeredOffice || party.registered_office || "",
+    partyId
+  );
   return getPartyRecord(partyId);
 }
 
@@ -395,22 +425,34 @@ export function readPartyFile(partyId, fileId) {
   return file;
 }
 
-function directoryForEnvelopeParty(party) {
+function directoryForEnvelopeParty(party, entityId) {
   if (party?.directory_party_id) {
     const linked = partyRow(party.directory_party_id);
     if (linked) return linked;
   }
   const kind = KIND_FOR_ROLE[party?.role_key];
   if (!kind || !party?.company_name) return null;
-  return (
-    db
+  if ((kind === "contractor" || kind === "supplier") && entityId) {
+    const owned = db
       .prepare(
         `SELECT * FROM directory_parties
-         WHERE kind = ? AND lower(company_name) = lower(?)
+         WHERE kind = ? AND entity_id = ? AND lower(company_name) = lower(?)
          ORDER BY created_at DESC LIMIT 1`
       )
-      .get(kind, party.company_name) || null
-  );
+      .get(kind, entityId, party.company_name);
+    if (owned) return owned;
+  }
+  const found = db
+    .prepare(
+      `SELECT * FROM directory_parties
+       WHERE kind = ? AND lower(company_name) = lower(?)
+       ORDER BY created_at DESC LIMIT 1`
+    )
+    .get(kind, party.company_name);
+  if (found && (kind === "contractor" || kind === "supplier") && entityId && found.entity_id && found.entity_id !== entityId) {
+    return null;
+  }
+  return found || null;
 }
 
 function checksFor(envelopeId) {
@@ -441,7 +483,7 @@ export function packSources(envelopeId) {
       missing.push(`${label} is missing from this contract`);
       continue;
     }
-    const record = directoryForEnvelopeParty({ ...party, role_key: roleKey });
+    const record = directoryForEnvelopeParty({ ...party, role_key: roleKey }, envelope?.entity_id);
     const href = record ? `/${kind === "contractor" ? "contractors" : "suppliers"}/${record.id}` : "";
     if (!record) {
       missing.push(`Save ${party.company_name || label} as a ${kind} and add the company number`);

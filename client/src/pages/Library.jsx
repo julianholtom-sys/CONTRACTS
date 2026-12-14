@@ -52,7 +52,7 @@ export default function Library() {
         name,
         entityId,
         broker,
-        contractor,
+        contractor: { ...contractor, entityId },
       });
       setName("");
       setBroker(emptyParty());
@@ -122,7 +122,11 @@ export default function Library() {
           Cover company
           <select
             value={entityId}
-            onChange={(e) => setEntityId(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setEntityId(next);
+              setContractor((current) => (current.entity_id && current.entity_id !== next ? emptyParty() : current));
+            }}
             required
             disabled={Boolean(broker.entity_id)}
           >
@@ -148,7 +152,7 @@ export default function Library() {
           <PartyFields
             value={contractor}
             onChange={chooseContractor}
-            records={records.contractor}
+            records={records.contractor.filter((row) => row.entity_id === entityId)}
           />
         </section>
         {error ? <p className="error">{error}</p> : null}

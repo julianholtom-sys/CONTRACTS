@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { db, newId, now } from "./db.js";
 import { FINAL_EVIDENCE, PARTY_LABELS } from "./parties.js";
 import { seedDefaultEmailTemplates } from "./mail.js";
@@ -6,7 +9,8 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { migrate } from "./migrate.js";
 import { ensureAdminPassword } from "./auth.js";
 import { ensureRecordedCompliance } from "./compliance.js";
-import { saveBrokerSignatory } from "./library.js";
+import { saveBrokerSignatory, saveLibraryTemplate } from "./library.js";
+import { refreshPartyRegistry } from "./partyRecords.js";
 import { applyMasterPdfFields, ensureFallbackSupplierFields, ensureStoredDateFields } from "./documentFields.js";
 import { ensureVerifyToken } from "./domainVerify.js";
 
@@ -197,6 +201,40 @@ export function ensureSigningEvidence() {
   ).run();
 }
 
+const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../client/public");
+
+function ensurePublishedLogo(entityId, fileName, label) {
+  if (!fileName) return;
+  const filePath = path.join(PUBLIC_DIR, fileName);
+  if (!fs.existsSync(filePath)) return;
+  const bytes = fs.readFileSync(filePath);
+  const stored = writeBytes("assets", `${entityId}-logo.png`, bytes);
+  const entity = db.prepare("SELECT * FROM entities WHERE id = ?").get(entityId);
+  const brand = JSON.parse(entity.brand_json || "{}");
+  const current = brand.logo_asset_id
+    ? db.prepare("SELECT * FROM entity_assets WHERE id = ?").get(brand.logo_asset_id)
+    : db
+        .prepare(
+          "SELECT * FROM entity_assets WHERE entity_id = ? AND kind = 'logo' AND is_active = 1 ORDER BY created_at DESC LIMIT 1"
+        )
+        .get(entityId);
+  let logoId = current?.id;
+  if (current) {
+    db.prepare(
+      "UPDATE entity_assets SET name = ?, storage_ref = ?, mime = ?, is_active = 1 WHERE id = ?"
+    ).run(`${label} logo`, stored.storageRef, "image/png", current.id);
+  } else {
+    logoId = newId();
+    db.prepare(
+      `INSERT INTO entity_assets (
+        id, entity_id, kind, name, storage_ref, mime, page_size, is_active, created_at
+      ) VALUES (?, ?, 'logo', ?, ?, 'image/png', 'A4', 1, ?)`
+    ).run(logoId, entityId, `${label} logo`, stored.storageRef, now());
+  }
+  brand.logo_asset_id = logoId;
+  db.prepare("UPDATE entities SET brand_json = ? WHERE id = ?").run(JSON.stringify(brand), entityId);
+}
+
 async function ensureEntityBrand(entityId, brandSpec) {
   const existing = db
     .prepare("SELECT id FROM entity_assets WHERE entity_id = ? LIMIT 1")
@@ -372,6 +410,7 @@ const COMPANY_DEFS = [
       secondary: "#101828",
       frontColor: [0.0, 0.455, 1.0],
       backColor: [0.063, 0.094, 0.157],
+      logo: "union-payroll-logo.png",
     },
     signatory: {
       name: "Vitalijs Silovs",
@@ -395,6 +434,7 @@ const COMPANY_DEFS = [
       frontColor: [0.239, 0.529, 0.78],
       backColor: [0.208, 0.208, 0.208],
       files: false,
+      logo: "es-management-logo.png",
     },
     signatory: {
       name: "Rizwan Bin Imtiaz",
@@ -491,16 +531,16 @@ async function ensureCompanies(userId) {
         backColor: def.brand.backColor,
       });
     } else {
+      const brand = JSON.parse(entity.brand_json || "{}");
+      brand.primary = def.brand.primary;
+      brand.secondary = def.brand.secondary;
+      brand.font = brand.font || "Manrope";
       db.prepare("UPDATE entities SET brand_json = ? WHERE id = ?").run(
-        JSON.stringify({
-          primary: def.brand.primary,
-          secondary: def.brand.secondary,
-          logo_asset_id: null,
-          font: "Manrope",
-        }),
+        JSON.stringify(brand),
         entity.id
       );
     }
+    ensurePublishedLogo(entity.id, def.brand.logo, def.display_name);
     if (def.signatory) {
       saveBrokerSignatory(entity.id, {
         signer_name: def.signatory.name,
@@ -536,6 +576,121 @@ function markSampleRecords() {
   ).run();
 }
 
+/** Contractors belong to one broker. Company details come from Companies House; the email does not. */
+const RECORDED_CONTRACTORS = [
+  {
+    brokerSlug: "union-payroll",
+    company_name: "RAVELIN CAPITAL GROUP LIMITED (trading as Ravelin)",
+    normal_name: "Ravelin",
+    company_number: "15556240",
+    registered_office: "50 Essex Street, London, England, WC2R 3JF",
+    signer_name: "Edgars Smigs",
+    signer_role: "director",
+    signer_email: "",
+  },
+  {
+    brokerSlug: "union-payroll",
+    company_name: "MILMAN SERVICES LTD (trading as Milman Services)",
+    normal_name: "Milman Services",
+    company_number: "17262522",
+    registered_office: "36-38 Cornhill, London, England, EC3V 3NG",
+    signer_name: "Roberts Supruns",
+    signer_role: "director",
+    signer_email: "",
+  },
+  {
+    brokerSlug: "es-management",
+    company_name: "ASHWORTH PROJECTS INC LTD (trading as Ashworth)",
+    normal_name: "Ashworth",
+    company_number: "17065795",
+    registered_office: "46 The Priory Queensway, Birmingham, England, B4 7LR",
+    signer_name: "Oksana Matijosiute",
+    signer_role: "director",
+    signer_email: "",
+  },
+  {
+    brokerSlug: "es-management",
+    company_name: "NORTHFIELD INC LIMITED (trading as Northfield Services)",
+    normal_name: "Northfield Services",
+    company_number: "16658191",
+    registered_office: "22-28 Wood Street, Doncaster, South Yorkshire, England, DN1 3LW",
+    signer_name: "Normunds Stepins",
+    signer_role: "director",
+    signer_email: "",
+  },
+  {
+    brokerSlug: "es-management",
+    company_name: "AXIOM INC LIMITED (trading as Axiom)",
+    normal_name: "Axiom",
+    company_number: "16989885",
+    registered_office: "51 Borough High Street, London, England, SE1 1NB",
+    signer_name: "Victor Costiuc",
+    signer_role: "director",
+    signer_email: "",
+  },
+];
+
+async function ensureRecordedContractors() {
+  for (const def of RECORDED_CONTRACTORS) {
+    const entity = db.prepare("SELECT * FROM entities WHERE slug = ? AND is_active = 1").get(def.brokerSlug);
+    if (!entity) continue;
+    let row = db
+      .prepare(
+        "SELECT * FROM directory_parties WHERE kind = 'contractor' AND entity_id = ? AND company_number = ?"
+      )
+      .get(entity.id, def.company_number);
+    if (!row) {
+      const id = newId();
+      db.prepare(
+        `INSERT INTO directory_parties (
+          id, kind, company_name, company_number, registered_office, signer_name, signer_role, signer_email,
+          normal_name, entity_id, created_at
+        ) VALUES (?, 'contractor', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        id,
+        def.company_name,
+        def.company_number,
+        def.registered_office,
+        def.signer_name,
+        def.signer_role,
+        def.signer_email,
+        def.normal_name,
+        entity.id,
+        now()
+      );
+      row = db.prepare("SELECT * FROM directory_parties WHERE id = ?").get(id);
+    }
+    const fetched = db.prepare("SELECT party_id FROM party_registry WHERE party_id = ?").get(row.id);
+    if (!fetched) {
+      try {
+        await refreshPartyRegistry(row.id);
+      } catch (err) {
+        console.error(`Companies House fetch for ${def.company_number} failed: ${err.message}`);
+      }
+    }
+    const broker = db
+      .prepare(
+        "SELECT * FROM directory_parties WHERE kind = 'broker' AND entity_id = ? ORDER BY created_at LIMIT 1"
+      )
+      .get(entity.id);
+    const library = db
+      .prepare("SELECT id FROM library_templates WHERE entity_id = ? AND contractor_party_id = ?")
+      .get(entity.id, row.id);
+    if (broker && !library) {
+      try {
+        saveLibraryTemplate({
+          name: `${entity.display_name} / ${def.normal_name}`,
+          entityId: entity.id,
+          broker: { id: broker.id, entityId: entity.id },
+          contractor: { id: row.id, entityId: entity.id },
+        });
+      } catch (err) {
+        console.error(`Library entry for ${def.company_number} failed: ${err.message}`);
+      }
+    }
+  }
+}
+
 export async function ensureSeed() {
   migrate();
   let user = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
@@ -556,6 +711,7 @@ export async function ensureSeed() {
   }
   ensureAdminPassword();
   ensureRecordedCompliance();
+  await ensureRecordedContractors();
   markSampleRecords();
   for (const template of db.prepare("SELECT id FROM templates").all()) {
     ensureStoredDateFields(template.id);
