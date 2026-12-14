@@ -10,8 +10,8 @@ Local Attest e-sign app implementing the three-party data model from `docs/esign
 
 | Brief | Local |
 | --- | --- |
-| Postgres | SQLite (`server/data/attest.sqlite`) |
-| GCS | `server/data/files/**` |
+| Postgres | SQLite. On Cursor the folder is `/cursor/stores/user/attest-data` (kept across a new start). On the PC it is `server/data/attest.sqlite`. |
+| GCS | `files/` inside that same folder |
 | Google Identity | Email and password on the server (shared SQLite) |
 | Transactional email | SMTP (or Outlook on Windows) + outbox log |
 
@@ -21,11 +21,12 @@ Parent brand / sending company context: **Union Payroll** — https://union-payr
 
 - **v1.0** (25 Nov 2026): hard roll-back point. Git tag `v1.0` on `main`, with a GitHub release of the same name; packages are 1.0.0. It includes the redesigned due diligence pack (green tick / red cross checks, a divider page per company, CLEAN in green, signature cap), the contract cover details in the bottom-right quarter, and received and checked dates set per company.
 - To look at it: `git checkout v1.0`. To put `main` back to it without rewriting history: `git revert --no-commit v1.0..HEAD`, then commit and push (never force-push).
-- The database and uploaded files are not in git. A snapshot of `server/data` taken at v1.0 is on the Windows PC at `C:\Users\Shadow\Documents\Attest-backups\v1.0\data`. It holds the SMTP credentials, so never commit it. To restore: stop the server, then copy it over `server/data`.
+- The database and uploaded files are not in git (the GitHub repo is public, and the folder holds the mailbox password). On Cursor they live in `/cursor/stores/user/attest-data`, which the app opens on every start (`server/src/dataDir.js`). The first start copies `server/data` into that folder. A later start does not replace it. On the Windows PC the app keeps using `server/data`. A snapshot of `server/data` taken at v1.0 is at `C:\Users\Shadow\Documents\Attest-backups\v1.0\data`.
 - A new database creates both brokers and Certus Check (9 Dec 2026): Union Payroll with Vitalijs Silovs, E Street Management Ltd (15936235, 10 Beaufort Court, Admirals Way, London, E14 9XL) with Rizwan Bin Imtiaz, and the Certus Check name, from address, intro and plain-text signature. The Word contracts, packs and covers are the files in `server/data` on the PC at `C:\Users\Shadow\Documents\Attest`. Those files are not in git.
 - Brand marks (14 Dec 2026): Union Payroll’s mark is `client/public/union-payroll-logo.png` (the same mark as union-payroll.ltd). E Street Management’s mark is `client/public/es-management-logo.png`, taken from the logo published on es.management. A new database copies both onto the broker records. The directors’ signature images saved on 26 Nov 2026 stay in `server/data/files/signatures` on the PC and are not in git.
 - Compliance preview (14 Dec 2026): on the compliance page the introductory email is previewed for a saved broker, chosen from that broker’s list, so the letter names E Street Management or Union Payroll. Fetch from Companies House writes its result under the button, and saves a company number typed in the form before it fetches.
-- Saved signature (14 Dec 2026): an uploaded signature is a thumbnail in the same row as the generated handwriting styles. When one has been uploaded it is the highlighted choice. A generated style is highlighted only when that style is the one selected. A document already on a company record, including the director ID, shows a thumbnail when it is an image, with Replace and Open.
+- Saved signature (14 Dec 2026): an uploaded signature is a thumbnail in the same row as the generated handwriting styles. When one has been uploaded it is the highlighted choice. A generated style is highlighted only when that style is the one selected. A document already on a company record, including the director ID, shows a thumbnail when it is an image and the first page when it is a PDF. The file field sits with the directors.
+- Durable documents (14 Dec 2026): uploads are stored in the Cursor user store (`/cursor/stores/user/attest-data`). Starting the app again opens that folder. It is not replaced by an empty database.
 
 ## Working product model
 

@@ -3,7 +3,7 @@ import cors from "cors";
 import multer from "multer";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { db, newId, now, sha256, parseJson } from "./db.js";
+import { DATA_DIR, db, newId, now, sha256, parseJson } from "./db.js";
 import { appendEvent } from "./events.js";
 import {
   bakeEnvelope,
@@ -2037,5 +2037,6 @@ app.use((err, _req, res, _next) => {
 
 app.listen(PORT, () => {
   console.log(`Attest API on http://localhost:${PORT}`);
+  console.log(`Data folder: ${DATA_DIR}`);
   console.log(`Public base URL: ${BASE_URL}`);
 });
