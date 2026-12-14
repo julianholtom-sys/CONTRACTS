@@ -277,6 +277,8 @@ Rules of the road:
 
 ## Known issues / next
 
+- Publishing Contract Builder looked for a folder named `public` after the build. The client build writes the pages to `client/dist`, and `npm run build` copies that folder to `public`, which is the directory the host serves (14 Dec 2026).
+
 - [x] Phone tunnel “No tunnel here” → stale `*.lhr.life` after restart; use `TUNNEL_URL.txt`.
 - [x] Continuity docs + `/update-project-status` slash entry.
 - [x] Separate live deploy from tunnel lifecycle (`deploy-live.sh` / hold tunnel during local downtime).
