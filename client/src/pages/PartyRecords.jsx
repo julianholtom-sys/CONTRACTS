@@ -16,7 +16,7 @@ const COPY = {
     title: "Suppliers",
     one: "Supplier",
     path: "/suppliers",
-    intro: "Add the company number and the HMRC PAYE letter.",
+    intro: "Each supplier belongs to one broker. Add the company number and the HMRC PAYE letter.",
   },
 };
 
@@ -40,7 +40,7 @@ function PartyList({ kind, copy }) {
 
   const groups = [];
   for (const row of rows) {
-    const name = kind === "contractor" ? row.broker_name || "No broker" : "";
+    const name = kind === "contractor" || kind === "supplier" ? row.broker_name || "No broker" : "";
     const group = groups.find((item) => item.name === name);
     if (group) group.rows.push(row);
     else groups.push({ name, rows: [row] });
@@ -94,7 +94,7 @@ function PartyEditor({ kind, copy, id }) {
   const formRef = useRef(null);
 
   useEffect(() => {
-    if (kind !== "contractor") return;
+    if (kind !== "contractor" && kind !== "supplier") return;
     api
       .bootstrap()
       .then((boot) => setEntities(boot.entities || []))
@@ -206,7 +206,7 @@ function PartyEditor({ kind, copy, id }) {
       {notice ? <p className="meta">{notice}</p> : null}
       <form ref={formRef} className="panel form-grid" onSubmit={onSave}>
         <h2>Company</h2>
-        {kind === "contractor" ? (
+        {kind === "contractor" || kind === "supplier" ? (
           <label>
             Broker
             <select

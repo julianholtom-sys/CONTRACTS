@@ -128,12 +128,13 @@ function keptCompanyName(legalName, currentName) {
   return legal || current;
 }
 
-function contractorBrokerId(input, existing) {
+function ownedBrokerId(kind, input, existing) {
+  const label = kind === "supplier" ? "supplier" : "contractor";
   const requested = input.entity_id || input.entityId || existing?.entity_id || "";
   const broker = db.prepare("SELECT id FROM entities WHERE id = ? AND is_active = 1").get(requested);
-  if (!broker) throw new Error("Choose the broker this contractor belongs to");
+  if (!broker) throw new Error(`Choose the broker this ${label} belongs to`);
   if (existing?.entity_id && existing.entity_id !== broker.id) {
-    throw new Error("This contractor belongs to another broker");
+    throw new Error(`This ${label} belongs to another broker`);
   }
   return broker.id;
 }
@@ -240,7 +241,10 @@ export function savePartyRecord(kind, input) {
     throw new Error("Role must be director, or authorised signatory");
   }
   if (!signerEmail.includes("@")) throw new Error("A valid email is required");
-  const entityId = kind === "contractor" ? contractorBrokerId(input, input.id ? partyRow(input.id) : null) : null;
+  const entityId =
+    kind === "contractor" || kind === "supplier"
+      ? ownedBrokerId(kind, input, input.id ? partyRow(input.id) : null)
+      : null;
   if (input.id) {
     const existing = partyRow(input.id);
     if (!existing || existing.kind !== kind) throw new Error("Company record not found");
@@ -428,14 +432,14 @@ function directoryForEnvelopeParty(party, entityId) {
   }
   const kind = KIND_FOR_ROLE[party?.role_key];
   if (!kind || !party?.company_name) return null;
-  if (kind === "contractor" && entityId) {
+  if ((kind === "contractor" || kind === "supplier") && entityId) {
     const owned = db
       .prepare(
         `SELECT * FROM directory_parties
-         WHERE kind = 'contractor' AND entity_id = ? AND lower(company_name) = lower(?)
+         WHERE kind = ? AND entity_id = ? AND lower(company_name) = lower(?)
          ORDER BY created_at DESC LIMIT 1`
       )
-      .get(entityId, party.company_name);
+      .get(kind, entityId, party.company_name);
     if (owned) return owned;
   }
   const found = db
@@ -445,7 +449,9 @@ function directoryForEnvelopeParty(party, entityId) {
        ORDER BY created_at DESC LIMIT 1`
     )
     .get(kind, party.company_name);
-  if (found && kind === "contractor" && entityId && found.entity_id && found.entity_id !== entityId) return null;
+  if (found && (kind === "contractor" || kind === "supplier") && entityId && found.entity_id && found.entity_id !== entityId) {
+    return null;
+  }
   return found || null;
 }
 
