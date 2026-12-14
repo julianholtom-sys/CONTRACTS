@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "hooks": {
+    "workspaceOpen": [
+      { "command": "node scripts/sync-from-github.mjs --quiet" }
+    ],
+    "sessionStart": [
+      { "command": "node scripts/sync-from-github.mjs --hook" }
+    ]
+  }
+}
