@@ -10,6 +10,14 @@ export const DB_PATH = path.join(DATA_DIR, "attest.sqlite");
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
+// One database, on the PC. A missing file must not become a second, empty database.
+if (!fs.existsSync(DB_PATH) && process.env.ATTEST_NEW_DATABASE !== "1") {
+  console.error(
+    `Refusing to create ${DB_PATH}. The only database is C:\\Users\\Shadow\\Documents\\Attest\\server\\data\\attest.sqlite.`
+  );
+  process.exit(1);
+}
+
 export const db = new DatabaseSync(DB_PATH);
 db.exec("PRAGMA foreign_keys = ON;");
 db.exec("PRAGMA journal_mode = WAL;");
