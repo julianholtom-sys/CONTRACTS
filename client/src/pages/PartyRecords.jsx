@@ -372,7 +372,7 @@ function PartyEditor({ kind, copy, id }) {
           <section className="panel form-grid" style={{ marginTop: "1rem" }}>
             <h2>Documents to add</h2>
             {record.uploads.map((item) => (
-              <UploadRow key={item.key} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
+              <UploadRow key={item.key} partyId={record.id} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
             ))}
           </section>
           {record.fourWayUploads?.length ? (
@@ -380,7 +380,7 @@ function PartyEditor({ kind, copy, id }) {
               <h2>On a 4-way</h2>
               <p className="muted">From this contractor’s Employers’ Liability policy.</p>
               {record.fourWayUploads.map((item) => (
-                <UploadRow key={item.key} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
+                <UploadRow key={item.key} partyId={record.id} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
               ))}
             </section>
           ) : null}
@@ -398,7 +398,7 @@ function PartyEditor({ kind, copy, id }) {
               onSaved={setRecord}
             />
             {record.signingUploads.map((item) => (
-              <UploadRow key={item.key} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
+              <UploadRow key={item.key} partyId={record.id} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
             ))}
           </section>
         </>
@@ -408,28 +408,54 @@ function PartyEditor({ kind, copy, id }) {
   );
 }
 
-function UploadRow({ item, disabled, onUpload }) {
+function isImageFile(file) {
+  const mime = String(file?.mime || "").toLowerCase();
+  const name = String(file?.original_name || "");
+  return mime.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(name);
+}
+
+function UploadRow({ partyId, item, disabled, onUpload }) {
+  const inputRef = useRef(null);
+  const file = item.file;
+  const previewUrl = file ? api.partyFileUrl(partyId, file.id) : "";
   return (
-    <div>
+    <div className="doc-upload">
       <strong>
         {item.label}{" "}
-        <span className={`badge ${item.file ? "completed" : "draft"}`}>{item.file ? "on file" : "needed"}</span>
+        <span className={`badge ${file ? "completed" : "draft"}`}>{file ? "on file" : "needed"}</span>
       </strong>
-      {item.file ? <p className="meta">{item.file.original_name}</p> : null}
-      <label className="muted">
-        {item.file ? "Replace" : "Upload"}
-        <input
-          type="file"
-          accept=".pdf,.png,.jpg,.jpeg"
-          aria-label={`${item.file ? "Replace" : "Upload"} ${item.label}`}
+      {file && isImageFile(file) ? (
+        <img className="doc-upload-thumb" src={previewUrl} alt={file.original_name || item.label} />
+      ) : null}
+      {file ? <p className="meta">{file.original_name}</p> : null}
+      <div>
+        <button
+          type="button"
+          className={file ? "btn secondary" : "btn"}
           disabled={disabled}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) onUpload(item.key, file);
-          }}
-        />
-      </label>
+          onClick={() => inputRef.current?.click()}
+        >
+          {file ? "Replace" : "Upload"}
+        </button>
+        {file && previewUrl ? (
+          <a className="btn secondary" href={previewUrl} target="_blank" rel="noreferrer" style={{ marginLeft: "0.5rem" }}>
+            Open
+          </a>
+        ) : null}
+      </div>
+      <input
+        ref={inputRef}
+        className="file-slot-input"
+        type="file"
+        accept=".pdf,.png,.jpg,.jpeg"
+        aria-label={`${file ? "Replace" : "Upload"} ${item.label}`}
+        disabled={disabled}
+        onChange={(e) => {
+          const next = e.target.files?.[0];
+          e.target.value = "";
+          if (next) onUpload(item.key, next);
+        }}
+      />
     </div>
   );
 }
