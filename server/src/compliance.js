@@ -7,6 +7,10 @@ const RECORDED = {
   display_name: "Certus Check",
   legal_name: "Certus Check",
   from_address: "info@certus-check.com",
+  smtp_host: "smtp.gmail.com",
+  smtp_port: 587,
+  smtp_user: "info@certus-check.com",
+  smtp_provider: "gmail",
   intro_email_text: [
     '<div style="font-family:Inter,Arial,Helvetica,sans-serif;color:#14151a;font-size:15px;line-height:1.6;">',
     '<p style="margin:0 0 14px;">Good morning,</p>',
@@ -64,6 +68,10 @@ export function ensureRecordedCompliance() {
     if (empty(row.display_name)) patch.display_name = RECORDED.display_name;
     if (empty(row.legal_name)) patch.legal_name = RECORDED.legal_name;
     if (empty(row.from_address)) patch.from_address = RECORDED.from_address;
+    if (empty(row.smtp_host)) patch.smtp_host = RECORDED.smtp_host;
+    if (!row.smtp_port) patch.smtp_port = RECORDED.smtp_port;
+    if (empty(row.smtp_user)) patch.smtp_user = RECORDED.smtp_user;
+    if (empty(row.smtp_provider)) patch.smtp_provider = RECORDED.smtp_provider;
     if (empty(row.intro_email_text)) {
       patch.intro_email_text = RECORDED.intro_email_text;
     }
@@ -84,6 +92,10 @@ export function ensureRecordedCompliance() {
     company_number: "",
     registered_office: "",
     from_address: RECORDED.from_address,
+    smtp_host: RECORDED.smtp_host,
+    smtp_port: RECORDED.smtp_port,
+    smtp_user: RECORDED.smtp_user,
+    smtp_provider: RECORDED.smtp_provider,
     intro_email_text: RECORDED.intro_email_text,
     email_signature_text: RECORDED.email_signature_text,
     email_signature_html: RECORDED.email_signature_html,
