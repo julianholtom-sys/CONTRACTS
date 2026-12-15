@@ -25,7 +25,7 @@ Use the latest **Claude Opus** for product work on this app, with thinking on. U
 ## Stack
 
 - Monorepo: `client/` (Vite React), `server/` (Express + `node:sqlite`).
-- Data: `server/data/attest.sqlite`, files under `server/data/files/`.
+- Data: Postgres on the hosted copy (`DATABASE_URL`). On this computer, the same schema runs in PGlite at `.pglite/`. Uploaded files are stored in that database. The old `server/data/attest.sqlite` file is no longer opened.
 - Mail: the compliance company SMTP (Google Workspace / Gmail App Password), or Outlook on Windows as a fallback. Brokers do not send. Outbound mail is still logged in `outbound_emails`.
 - Prod-ish local: `npm run build && npm start` (API serves built UI on **8787**).
 

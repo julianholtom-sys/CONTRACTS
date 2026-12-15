@@ -1,9 +1,8 @@
-import fs from "node:fs";
 import { db, now } from "./db.js";
 import { missingPartyDetails } from "./documentFields.js";
 import { FINAL_EVIDENCE, PARTY_LABELS, SIGN_ORDER, SIGNS_BY_LINK } from "./parties.js";
 import { readSignatureInput } from "./signatureInput.js";
-import { absolutePath, exists, readBytes, writeBase64Png } from "./storage.js";
+import { exists, readBytes, removeBytes, writeBase64Png } from "./storage.js";
 
 /** Company record kind for each party that signs with a saved signature. */
 export const RECORD_KIND = { agency: "broker", supplier: "contractor", spv: "supplier" };
@@ -30,12 +29,7 @@ function recordRow(id) {
 }
 
 function removeStored(storageRef) {
-  if (!storageRef) return;
-  try {
-    fs.unlinkSync(absolutePath(storageRef));
-  } catch {
-    /* already gone */
-  }
+  removeBytes(storageRef);
 }
 
 /** Typed in a handwriting font or an uploaded image, kept on the contractor, supplier or broker record. */

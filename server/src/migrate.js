@@ -1,7 +1,23 @@
 import { db } from "./db.js";
 
 function tableColumns(table) {
-  return db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  return db
+    .prepare(
+      `SELECT column_name AS name
+       FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = ?
+       ORDER BY ordinal_position`
+    )
+    .all(table)
+    .map((column) => column.name);
+}
+
+function constraintSql(table) {
+  return db
+    .prepare("SELECT pg_get_constraintdef(oid) AS sql FROM pg_constraint WHERE conrelid = ?::regclass")
+    .all(table)
+    .map((row) => row.sql)
+    .join("\n");
 }
 
 function ensureColumn(table, column, sqlType) {
@@ -12,37 +28,8 @@ function ensureColumn(table, column, sqlType) {
 }
 
 function widenEmailTemplates() {
-  const row = db
-    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'email_templates'")
-    .get();
-  if (!row?.sql || row.sql.includes("'dd_request'")) return;
-  const columns = tableColumns("email_templates");
-  db.exec("PRAGMA foreign_keys = OFF");
-  db.exec(`
-    CREATE TABLE email_templates_new (
-      id TEXT PRIMARY KEY,
-      entity_id TEXT NOT NULL REFERENCES entities(id),
-      template_type TEXT NOT NULL CHECK (template_type IN (
-        'invitation','resend','reminder','turn_notification',
-        'declined_notice','voided_notice','completion',
-        'dd_request','dd_review'
-      )),
-      subject TEXT NOT NULL,
-      body_html TEXT NOT NULL,
-      body_text TEXT NOT NULL,
-      is_active INTEGER NOT NULL DEFAULT 1,
-      updated_by TEXT REFERENCES users(id),
-      updated_at TEXT NOT NULL,
-      UNIQUE (entity_id, template_type)
-    )
-  `);
-  db.exec(
-    `INSERT INTO email_templates_new (${columns.join(", ")})
-     SELECT ${columns.join(", ")} FROM email_templates`
-  );
-  db.exec("DROP TABLE email_templates");
-  db.exec("ALTER TABLE email_templates_new RENAME TO email_templates");
-  db.exec("PRAGMA foreign_keys = ON");
+  if (constraintSql("email_templates").includes("dd_request")) return;
+  throw new Error("email_templates is missing the due diligence template types");
 }
 
 export function migrate() {
@@ -193,31 +180,8 @@ export function migrate() {
 
   migrateFieldValuesFk();
   widenEmailTemplates();
-  widenRoleKey("template_roles", `CREATE TABLE template_roles_new (
-      id TEXT PRIMARY KEY,
-      template_id TEXT NOT NULL REFERENCES templates(id),
-      role_key TEXT NOT NULL CHECK (role_key IN ('company','agency','supplier','spv')),
-      label TEXT,
-      signing_order INTEGER NOT NULL,
-      evidence_required INTEGER NOT NULL DEFAULT 0,
-      UNIQUE (template_id, role_key)
-    )`);
-  widenRoleKey("appendix_fields", `CREATE TABLE appendix_fields_new (
-      id TEXT PRIMARY KEY,
-      appendix_id TEXT NOT NULL REFERENCES appendices(id),
-      role_key TEXT NOT NULL CHECK (role_key IN ('company','agency','supplier','spv')),
-      field_key TEXT NOT NULL,
-      label TEXT NOT NULL,
-      field_type TEXT NOT NULL CHECK (field_type IN (
-        'text','date','checkbox','signature','initials','attachment'
-      )),
-      required INTEGER NOT NULL DEFAULT 1,
-      page INTEGER NOT NULL DEFAULT 0,
-      x REAL NOT NULL,
-      y REAL NOT NULL,
-      w REAL NOT NULL,
-      h REAL NOT NULL
-    )`);
+  widenRoleKey("template_roles");
+  widenRoleKey("appendix_fields");
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS company_name_changes (
@@ -398,69 +362,17 @@ const ENVELOPE_FIELDS_COLUMNS = `
     `;
 
 function scopeEnvelopeFieldIds() {
-  const row = db
-    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'envelope_fields'")
-    .get();
-  if (!row?.sql || /PRIMARY KEY\s*\(\s*envelope_id\s*,\s*id\s*\)/i.test(row.sql)) return;
-  const columns = tableColumns("envelope_fields").join(", ");
-  db.exec("PRAGMA foreign_keys = OFF");
-  db.exec("BEGIN");
-  try {
-    db.exec(`CREATE TABLE envelope_fields_new (${ENVELOPE_FIELDS_COLUMNS})`);
-    db.exec(`INSERT INTO envelope_fields_new (${columns}) SELECT ${columns} FROM envelope_fields`);
-    db.exec("DROP TABLE envelope_fields");
-    db.exec("ALTER TABLE envelope_fields_new RENAME TO envelope_fields");
-    db.exec("COMMIT");
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
-  } finally {
-    db.exec("PRAGMA foreign_keys = ON");
-  }
+  const sql = constraintSql("envelope_fields");
+  if (/primary key \(envelope_id, id\)/i.test(sql)) return;
+  throw new Error("envelope_fields primary key is not (envelope_id, id)");
 }
 
-function widenRoleKey(table, createSql) {
-  const row = db
-    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?")
-    .get(table);
-  if (!row?.sql || row.sql.includes("'spv'")) return;
-  const columns = tableColumns(table);
-  db.exec("PRAGMA foreign_keys = OFF");
-  db.exec(createSql);
-  db.exec(
-    `INSERT INTO ${table}_new (${columns.join(", ")})
-     SELECT ${columns.join(", ")} FROM ${table}`
-  );
-  db.exec(`DROP TABLE ${table}`);
-  db.exec(`ALTER TABLE ${table}_new RENAME TO ${table}`);
-  db.exec("PRAGMA foreign_keys = ON");
+function widenRoleKey(table) {
+  if (constraintSql(table).includes("spv")) return;
+  throw new Error(`${table} is missing the supplier role`);
 }
 
 function migrateFieldValuesFk() {
-  const row = db
-    .prepare(
-      "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'field_values'"
-    )
-    .get();
-  if (!row?.sql || !/REFERENCES\s+template_fields/i.test(row.sql)) return;
-  db.exec("PRAGMA foreign_keys = OFF");
-  db.exec(`
-    CREATE TABLE field_values_new (
-      id TEXT PRIMARY KEY,
-      envelope_id TEXT NOT NULL REFERENCES envelopes(id),
-      field_id TEXT NOT NULL,
-      party_id TEXT NOT NULL REFERENCES envelope_parties(id),
-      value TEXT,
-      value_hash TEXT,
-      captured_at TEXT,
-      captured_ip TEXT,
-      UNIQUE (envelope_id, field_id)
-    );
-    INSERT INTO field_values_new
-      SELECT id, envelope_id, field_id, party_id, value, value_hash, captured_at, captured_ip
-      FROM field_values;
-    DROP TABLE field_values;
-    ALTER TABLE field_values_new RENAME TO field_values;
-  `);
-  db.exec("PRAGMA foreign_keys = ON");
+  if (!/template_fields/i.test(constraintSql("field_values"))) return;
+  throw new Error("field_values still references template_fields");
 }

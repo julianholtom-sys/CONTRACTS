@@ -25,11 +25,22 @@ export function ensureAdminPassword() {
   const user = db
     .prepare("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 ORDER BY created_at LIMIT 1")
     .get();
-  if (!user || user.password_hash) return null;
-  const password = process.env.ATTEST_ADMIN_PASSWORD || randomBytes(9).toString("base64url");
+  const chosen = process.env.ATTEST_ADMIN_PASSWORD;
+  if (!user) return null;
+  if (user.password_hash) {
+    if (chosen && !verifyPassword(chosen, user.password_hash)) {
+      db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hashPassword(chosen), user.id);
+    }
+    return null;
+  }
+  const password = chosen || randomBytes(9).toString("base64url");
   db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hashPassword(password), user.id);
   const file = path.resolve("data/initial-admin.txt");
-  writeFileSync(file, `${user.email}\n${password}\n`);
+  try {
+    writeFileSync(file, `${user.email}\n${password}\n`);
+  } catch {
+    // The published filesystem is read-only. The password stays in the database.
+  }
   console.log(`Staff login ready for ${user.email}. Password is in server/data/initial-admin.txt`);
   return { email: user.email };
 }

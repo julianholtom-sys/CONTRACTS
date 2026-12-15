@@ -1,10 +1,9 @@
-import fs from "node:fs";
 import { db, newId, now } from "./db.js";
 import { FOUR_WAY_UPLOADS, INSURANCE_POLICIES, PARTY_LABELS, PARTY_UPLOADS, SIGNING_UPLOADS } from "./parties.js";
 import { dropSignatureIfSignerChanged, signatureView } from "./savedSignatures.js";
 import { downloadFiling, fetchCompanyRecord, filingLabel, normaliseCompanyNumber } from "./companiesHouse.js";
 import { screenNames } from "./sanctions.js";
-import { absolutePath, writeBytes } from "./storage.js";
+import { removeBytes, writeBytes } from "./storage.js";
 
 function roleLabel(role) {
   return role === "authorised_signatory" ? "Authorised signatory" : "Director";
@@ -267,11 +266,7 @@ export function savePartyRecord(kind, input) {
 }
 
 function removeStored(file) {
-  try {
-    fs.unlinkSync(absolutePath(file.storage_ref));
-  } catch {
-    /* already gone */
-  }
+  removeBytes(file.storage_ref);
 }
 
 export async function refreshPartyRegistry(partyId) {

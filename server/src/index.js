@@ -2035,7 +2035,11 @@ app.use((err, _req, res, _next) => {
   res.status(400).json({ error: err.message || "Request failed" });
 });
 
-app.listen(PORT, () => {
-  console.log(`Attest API on http://localhost:${PORT}`);
-  console.log(`Public base URL: ${BASE_URL}`);
-});
+export function startServer() {
+  app.listen(PORT, () => {
+    console.log(`Attest API on http://localhost:${PORT}`);
+    console.log(`Public base URL: ${BASE_URL}`);
+  });
+}
+
+export { app };

@@ -60,9 +60,10 @@ export function appendEvent({
       `INSERT INTO events (
         envelope_id, party_id, actor, event_type, metadata_json,
         ip, user_agent, created_at, prev_hash, row_hash
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      RETURNING id`
     )
-    .run(
+    .get(
       envelopeId,
       partyId,
       actor,
@@ -76,7 +77,7 @@ export function appendEvent({
     );
 
   return {
-    id: Number(info.lastInsertRowid),
+    id: Number(info.id),
     envelope_id: envelopeId,
     party_id: partyId,
     actor,
