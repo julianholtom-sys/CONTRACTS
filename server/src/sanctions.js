@@ -1,9 +1,9 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { DATA_DIR } from "./db.js";
 
 const LIST_URL = "https://sanctionslist.fcdo.gov.uk/docs/UK-Sanctions-List.csv";
-const CACHE = path.join(DATA_DIR, "sanctions", "UK-Sanctions-List.csv");
+const CACHE = path.join(os.tmpdir(), "contract-builder", "UK-Sanctions-List.csv");
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 const STOP = new Set([

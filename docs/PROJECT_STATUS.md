@@ -1,6 +1,6 @@
 # Attest — project status
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 This file is the **cross-device continuity log**. Chat history does not reliably travel between phone and desktop agents. Keep this (and `AGENTS.md`) current in git.
 
@@ -10,8 +10,8 @@ Local Attest e-sign app implementing the three-party data model from `docs/esign
 
 | Brief | Local |
 | --- | --- |
-| Postgres | SQLite (`server/data/attest.sqlite`) |
-| GCS | `server/data/files/**` |
+| Postgres | Postgres when `DATABASE_URL` is set (the hosted copy). PGlite in `.pglite/` otherwise. Uploaded files are rows in that database. The old `server/data/attest.sqlite` file is no longer opened. |
+| GCS | Stored with the database, with a local copy under `server/data/files/**` when the disk is writable |
 | Google Identity | Email and password on the server (shared SQLite) |
 | Transactional email | SMTP (or Outlook on Windows) + outbox log |
 
@@ -326,6 +326,7 @@ Rules of the road:
 - [ ] Union Payroll to have the supply chain liable-party wording confirmed by a tax adviser (brief section 2.1).
 - [ ] Enter the real PAYE reference and insurance details on real company records (the test records carry placeholder values).
 - [x] Each supplier on a 4-way belongs to one broker (user decision, 14 Dec 2026). The lists stay empty until the companies are supplied.
+- [x] Hosted records stay in Postgres. Local runs use the same schema in PGlite (`.pglite/`). Uploaded files are stored there too. The old SQLite file is left in place and is not opened (15 Dec 2026).
 - [x] Each contractor belongs to one broker (user decision, 14 Dec 2026). Union Payroll’s contractors are Ravelin Capital Group Limited (15556240, trading as Ravelin) and Milman Services Ltd (17262522, trading as Milman Services). E Street Management’s contractors are Ashworth Projects Inc Ltd (17065795, trading as Ashworth), Northfield Inc Limited (16658191, trading as Northfield Services) and Axiom Inc Limited (16989885, trading as Axiom). Companies House filings and the sanctions check are fetched onto each record. VAT, insurance, bank, payslip, payroll chain and director ID stay empty until the files are supplied. The directors’ emails were not on Companies House.
 
 ## Continuity for humans (any device)

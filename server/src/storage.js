@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { DATA_DIR, sha256 } from "./db.js";
+import { DATA_DIR, db, now, sha256 } from "./db.js";
 
 const ROOT = path.join(DATA_DIR, "files");
 
@@ -18,7 +18,11 @@ const DIRS = {
 };
 
 for (const dir of Object.values(DIRS)) {
-  fs.mkdirSync(dir, { recursive: true });
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+  } catch {
+    // The published filesystem is read-only. File bytes are stored in the database.
+  }
 }
 
 export function absolutePath(storageRef) {
@@ -29,17 +33,32 @@ export function absolutePath(storageRef) {
   return full;
 }
 
+function asBuffer(bytes) {
+  if (!bytes) return null;
+  return Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
+}
+
 export function writeBytes(kind, fileName, bytes) {
   const dir = DIRS[kind];
   if (!dir) throw new Error(`Unknown storage kind: ${kind}`);
   const safe = fileName.replace(/[^\w.\-]+/g, "_");
-  const full = path.join(dir, safe);
-  fs.writeFileSync(full, bytes);
-  const storageRef = path.relative(ROOT, full);
+  const storageRef = `${kind}/${safe}`;
+  const body = asBuffer(bytes);
+  db.prepare(
+    `INSERT INTO stored_files (storage_ref, bytes, created_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT (storage_ref) DO UPDATE SET bytes = excluded.bytes, created_at = excluded.created_at`
+  ).run(storageRef, body, now());
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, safe), body);
+  } catch {
+    // A local disk copy is convenient. The database copy is the one that is kept.
+  }
   return {
     storageRef,
-    sha256: sha256(bytes),
-    sizeBytes: bytes.length,
+    sha256: sha256(body),
+    sizeBytes: body.length,
   };
 }
 
@@ -50,9 +69,28 @@ export function writeBase64Png(kind, fileName, dataUrl) {
 }
 
 export function readBytes(storageRef) {
+  const row = db.prepare("SELECT bytes FROM stored_files WHERE storage_ref = ?").get(storageRef);
+  const stored = asBuffer(row?.bytes);
+  if (stored) return stored;
   return fs.readFileSync(absolutePath(storageRef));
 }
 
 export function exists(storageRef) {
-  return fs.existsSync(absolutePath(storageRef));
+  const row = db.prepare("SELECT 1 AS present FROM stored_files WHERE storage_ref = ?").get(storageRef);
+  if (row) return true;
+  try {
+    return fs.existsSync(absolutePath(storageRef));
+  } catch {
+    return false;
+  }
+}
+
+export function removeBytes(storageRef) {
+  if (!storageRef) return;
+  db.prepare("DELETE FROM stored_files WHERE storage_ref = ?").run(storageRef);
+  try {
+    fs.unlinkSync(absolutePath(storageRef));
+  } catch {
+    // Already gone, or the host has no disk copy.
+  }
 }
