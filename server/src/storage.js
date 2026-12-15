@@ -68,6 +68,31 @@ export function writeBase64Png(kind, fileName, dataUrl) {
   return writeBytes(kind, fileName, bytes);
 }
 
+export function saveStoredRef(storageRef, bytes) {
+  const ref = String(storageRef || "").replace(/\\/g, "/").replace(/^\/+/, "");
+  if (!ref || ref.includes("..")) throw new Error("Invalid storage ref");
+  const body = asBuffer(bytes);
+  if (!body) throw new Error("Missing file");
+  const existing = db.prepare("SELECT 1 AS present FROM stored_files WHERE storage_ref = ?").get(ref);
+  if (!existing) {
+    db.prepare(
+      `INSERT INTO stored_files (storage_ref, bytes, created_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT (storage_ref) DO NOTHING`
+    ).run(ref, body, now());
+  }
+  try {
+    const dest = absolutePath(ref);
+    if (!fs.existsSync(dest)) {
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, body);
+    }
+  } catch {
+    // The database copy is the one that is kept.
+  }
+  return ref;
+}
+
 export function readBytes(storageRef) {
   const row = db.prepare("SELECT bytes FROM stored_files WHERE storage_ref = ?").get(storageRef);
   const stored = asBuffer(row?.bytes);

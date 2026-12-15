@@ -27,6 +27,7 @@ import {
   startSigningInvites,
 } from "./signing.js";
 import { ensureSeed, ensureSigningEvidence } from "./seed.js";
+import { absorbLocalFiles, startFileSync } from "./fileSync.js";
 import { isPublicApi, login, logout, userFromRequest } from "./auth.js";
 import { lookupCompany } from "./companiesHouse.js";
 import { localDay } from "./ddChecks.js";
@@ -2036,6 +2037,17 @@ app.use((err, _req, res, _next) => {
 });
 
 export function startServer() {
+  try {
+    const report = absorbLocalFiles();
+    if (report.disk || report.exported || report.inserted || report.filled) {
+      console.log(
+        `Local files reconciled: ${report.disk} from disk, ${report.exported} written out, ${report.inserted} records added, ${report.filled} empty fields filled`
+      );
+    }
+  } catch (err) {
+    console.error("Local file reconcile failed:", err.message);
+  }
+  startFileSync();
   app.listen(PORT, () => {
     console.log(`Attest API on http://localhost:${PORT}`);
     console.log(`Public base URL: ${BASE_URL}`);
