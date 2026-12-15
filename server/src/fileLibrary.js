@@ -22,6 +22,7 @@ const SECRET = {
   entities: ["smtp_pass"],
   compliance_company: ["smtp_pass"],
 };
+let importing = false;
 
 function tables() {
   return db
@@ -64,9 +65,12 @@ function walk(dir) {
 }
 
 export function importLibrary() {
+  if (importing) return { files: 0, inserted: 0, filled: 0 };
+  importing = true;
   let files = 0;
   let inserted = 0;
   let filled = 0;
+  try {
   for (const full of walk(FILE_ROOT)) {
     const ref = path.relative(FILE_ROOT, full).split(path.sep).join("/");
     if (!ref || ref.includes("..")) continue;
@@ -94,6 +98,30 @@ export function importLibrary() {
     console.log(`Library brought in ${files} files, ${inserted} records, ${filled} empty fields`);
   }
   return { files, inserted, filled };
+  } finally {
+    importing = false;
+  }
+}
+
+export function exportRecords() {
+  if (importing) return { changed: false };
+  const exported = {};
+  for (const table of tables()) {
+    const cols = columns(table).filter((col) => col.type !== "bytea");
+    const hidden = new Set(SECRET[table] || []);
+    const names = cols.map((col) => quote(col.name)).join(", ");
+    exported[table] = db.prepare(`SELECT ${names} FROM ${quote(table)}`).all().map((row) => {
+      const copy = { ...row };
+      for (const key of hidden) delete copy[key];
+      return copy;
+    });
+  }
+  const payload = JSON.stringify({ tables: exported }, null, 2);
+  const current = fs.existsSync(RECORDS) ? fs.readFileSync(RECORDS, "utf8") : "";
+  if (current === payload) return { changed: false };
+  fs.mkdirSync(LIBRARY, { recursive: true });
+  fs.writeFileSync(RECORDS, payload);
+  return { changed: true };
 }
 
 export function exportLibrary() {
@@ -108,18 +136,7 @@ export function exportLibrary() {
     fs.writeFileSync(dest, readBytes(ref));
     files += 1;
   }
-  const exported = {};
-  for (const table of tables()) {
-    const cols = columns(table).filter((col) => col.type !== "bytea");
-    const hidden = new Set(SECRET[table] || []);
-    const names = cols.map((col) => quote(col.name)).join(", ");
-    exported[table] = db.prepare(`SELECT ${names} FROM ${quote(table)}`).all().map((row) => {
-      const copy = { ...row };
-      for (const key of hidden) delete copy[key];
-      return copy;
-    });
-  }
-  fs.writeFileSync(RECORDS, JSON.stringify({ tables: exported }, null, 2));
-  console.log(`Library wrote ${files} files and ${Object.keys(exported).length} tables`);
-  return { files, tables: Object.keys(exported).length };
+  exportRecords();
+  console.log(`Library wrote ${files} files`);
+  return { files };
 }

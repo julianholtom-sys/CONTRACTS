@@ -2048,6 +2048,15 @@ export function startServer() {
     console.error("Local file reconcile failed:", err.message);
   }
   startFileSync();
+  const libraryTimer = setInterval(() => {
+    import("./fileLibrary.js")
+      .then((library) => {
+        library.importLibrary();
+        library.exportRecords();
+      })
+      .catch((err) => console.error("Library sync failed:", err.message));
+  }, 60 * 1000);
+  libraryTimer.unref();
   app.listen(PORT, () => {
     console.log(`Attest API on http://localhost:${PORT}`);
     console.log(`Public base URL: ${BASE_URL}`);
