@@ -45,45 +45,20 @@ const RECORDED = {
   ].join(""),
 };
 
-function plainSignature(html) {
-  const value = String(html || "");
-  return !value.trim() || (!/<table\b/i.test(value) && !/<img\b/i.test(value));
-}
-
 /** Fill an empty compliance company with the details on record. Never writes a mailbox password. */
 export function ensureRecordedCompliance() {
   const row = getComplianceCompany();
   const empty = (value) => !String(value || "").trim();
-  if (
-    !empty(row.display_name) ||
-    !empty(row.from_address) ||
-    !empty(row.intro_email_text) ||
-    !empty(row.email_signature_text)
-  ) {
-    const patch = {};
-    if (empty(row.display_name)) patch.display_name = RECORDED.display_name;
-    if (empty(row.legal_name)) patch.legal_name = RECORDED.legal_name;
-    if (empty(row.from_address)) patch.from_address = RECORDED.from_address;
-    if (empty(row.intro_email_text) || !/<(p|div|table)\b/i.test(row.intro_email_text)) {
-      patch.intro_email_text = RECORDED.intro_email_text;
-    }
-    if (empty(row.email_signature_text) || plainSignature(row.email_signature_html)) {
-      patch.email_signature_text = RECORDED.email_signature_text;
-      patch.email_signature_html = RECORDED.email_signature_html;
-    }
-    if (Object.keys(patch).length) saveComplianceCompany(patch);
-    return getComplianceCompany();
+  const patch = {};
+  if (empty(row.display_name)) patch.display_name = RECORDED.display_name;
+  if (empty(row.legal_name)) patch.legal_name = RECORDED.legal_name;
+  if (empty(row.from_address)) patch.from_address = RECORDED.from_address;
+  if (empty(row.intro_email_text)) patch.intro_email_text = RECORDED.intro_email_text;
+  if (empty(row.email_signature_html) && empty(row.email_signature_text)) {
+    patch.email_signature_text = RECORDED.email_signature_text;
+    patch.email_signature_html = RECORDED.email_signature_html;
   }
-  saveComplianceCompany({
-    display_name: RECORDED.display_name,
-    legal_name: RECORDED.legal_name,
-    company_number: "",
-    registered_office: "",
-    from_address: RECORDED.from_address,
-    intro_email_text: RECORDED.intro_email_text,
-    email_signature_text: RECORDED.email_signature_text,
-    email_signature_html: RECORDED.email_signature_html,
-  });
+  if (Object.keys(patch).length) saveComplianceCompany(patch);
   return getComplianceCompany();
 }
 
@@ -177,9 +152,11 @@ export function saveComplianceCompany(input = {}) {
     String(input.registered_office ?? current.registered_office ?? "").trim(),
     String(input.from_address ?? current.from_address ?? "").trim(),
     input.intro_email_text != null ? String(input.intro_email_text) : current.intro_email_text,
-    input.email_signature_html != null && String(input.email_signature_html).trim()
-      ? String(input.email_signature_html)
-      : signatureHtml(signatureText),
+    input.email_signature_html == null
+      ? current.email_signature_html || signatureHtml(signatureText)
+      : String(input.email_signature_html).trim()
+        ? String(input.email_signature_html)
+        : signatureHtml(signatureText),
     signatureText,
     String(input.smtp_host ?? current.smtp_host ?? "").trim(),
     Number(input.smtp_port || current.smtp_port || 587),
