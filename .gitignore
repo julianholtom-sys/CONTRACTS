@@ -2,7 +2,7 @@ node_modules/
 .pglite/
 dist/
 data/
-uploads/
+/uploads/
 .env
 .env.local
 *.log
