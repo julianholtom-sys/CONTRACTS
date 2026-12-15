@@ -3,6 +3,7 @@ import path from "node:path";
 import { DATA_DIR, db, now, sha256 } from "./db.js";
 
 const ROOT = path.join(DATA_DIR, "files");
+const LIBRARY_FILES = path.resolve(DATA_DIR, "../library/files");
 
 const DIRS = {
   snapshots: path.join(ROOT, "snapshots"),
@@ -38,6 +39,20 @@ function asBuffer(bytes) {
   return Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
 }
 
+function mirrorLibrary(storageRef, body, replace) {
+  const ref = String(storageRef || "").replace(/\\/g, "/").replace(/^\/+/, "");
+  if (!ref || ref.includes("..")) return;
+  try {
+    const dest = path.resolve(LIBRARY_FILES, ...ref.split("/"));
+    if (!dest.startsWith(LIBRARY_FILES)) return;
+    if (!replace && fs.existsSync(dest)) return;
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, body);
+  } catch {
+    // The database copy is the one the app reads. The library copy is what GitHub keeps.
+  }
+}
+
 export function writeBytes(kind, fileName, bytes) {
   const dir = DIRS[kind];
   if (!dir) throw new Error(`Unknown storage kind: ${kind}`);
@@ -55,6 +70,7 @@ export function writeBytes(kind, fileName, bytes) {
   } catch {
     // A local disk copy is convenient. The database copy is the one that is kept.
   }
+  mirrorLibrary(storageRef, body, true);
   return {
     storageRef,
     sha256: sha256(body),
@@ -90,6 +106,7 @@ export function saveStoredRef(storageRef, bytes) {
   } catch {
     // The database copy is the one that is kept.
   }
+  if (!existing) mirrorLibrary(ref, body, false);
   return ref;
 }
 
@@ -117,5 +134,12 @@ export function removeBytes(storageRef) {
     fs.unlinkSync(absolutePath(storageRef));
   } catch {
     // Already gone, or the host has no disk copy.
+  }
+  try {
+    const ref = String(storageRef).replace(/\\/g, "/");
+    const dest = path.resolve(LIBRARY_FILES, ...ref.split("/"));
+    if (dest.startsWith(LIBRARY_FILES)) fs.unlinkSync(dest);
+  } catch {
+    // The library copy may already be gone.
   }
 }
