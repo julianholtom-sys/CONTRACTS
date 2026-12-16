@@ -95,7 +95,7 @@ export function logout(req) {
 }
 
 export function isPublicApi(req) {
-  const pathName = req.path || "";
+  const pathName = String(req.path || "").toLowerCase();
   if (req.method === "POST" && pathName === "/api/auth/login") return true;
   if (pathName === "/api/health") return true;
   if (pathName.startsWith("/api/sign/")) return true;
