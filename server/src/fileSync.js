@@ -151,11 +151,15 @@ export function mergeRows(table, rows) {
     const gaps = usable.filter((col) => !pk.includes(col.name) && isEmpty(local[col.name]) && !isEmpty(row[col.name]));
     if (!gaps.length) continue;
     const set = gaps.map((col) => `${quote(col.name)} = ?`).join(", ");
-    db.prepare(`UPDATE ${quote(table)} SET ${set} WHERE ${where}`).run(
-      ...gaps.map((col) => row[col.name]),
-      ...pkValues
-    );
-    filled += gaps.length;
+    try {
+      db.prepare(`UPDATE ${quote(table)} SET ${set} WHERE ${where}`).run(
+        ...gaps.map((col) => row[col.name]),
+        ...pkValues
+      );
+      filled += gaps.length;
+    } catch {
+      // A value this copy cannot store stays as it is.
+    }
   }
   return { inserted, filled };
 }

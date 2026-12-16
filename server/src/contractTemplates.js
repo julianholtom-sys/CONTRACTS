@@ -74,6 +74,14 @@ export function contractTemplateFor(entityId, typeKey) {
   return brokerMaster(entityId, typeKey) || getMasterTemplate() || null;
 }
 
+function safeNeeds(template) {
+  try {
+    return wordContractNeeds(template);
+  } catch {
+    return [];
+  }
+}
+
 export function masterView(template) {
   if (!template) return null;
   return {
@@ -86,7 +94,7 @@ export function masterView(template) {
     is_placeholder: !template.entity_id,
     file_name: fileName(template.docx_ref || template.source_url),
     is_word: Boolean(template.docx_ref),
-    needs: wordContractNeeds(template),
+    needs: safeNeeds(template),
     roles: db
       .prepare("SELECT * FROM template_roles WHERE template_id = ? ORDER BY signing_order")
       .all(template.id),
