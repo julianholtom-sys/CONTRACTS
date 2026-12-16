@@ -55,15 +55,20 @@ function moveEntity(fromId, toId) {
   db.prepare("UPDATE entities SET is_active = 0 WHERE id = ?").run(fromId);
 }
 
+const RETIRED_DEMO_SLUGS = new Set(["acme", "northwind", "contoso", "fabrikam", "adventureworks"]);
+
 /** One broker per slug, using the id the saved contracts were filed under when that row exists. */
 function brokerIds() {
   const map = new Map();
   for (const saved of readLibraryRows("entities")) {
     if (!saved?.id || !saved.slug) continue;
+    if (RETIRED_DEMO_SLUGS.has(saved.slug)) {
+      db.prepare("UPDATE entities SET is_active = 0 WHERE slug = ?").run(saved.slug);
+      continue;
+    }
     const twins = db.prepare("SELECT id FROM entities WHERE slug = ?").all(saved.slug);
     if (!twins.length) continue;
     const canonical = twins.find((row) => row.id === saved.id) || twins[0];
-    db.prepare("UPDATE entities SET is_active = 1 WHERE id = ?").run(canonical.id);
     for (const twin of twins) {
       if (twin.id !== canonical.id) moveEntity(twin.id, canonical.id);
     }
