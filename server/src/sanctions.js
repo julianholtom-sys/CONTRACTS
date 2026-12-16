@@ -4,7 +4,6 @@ import path from "node:path";
 
 const LIST_URL = "https://sanctionslist.fcdo.gov.uk/docs/UK-Sanctions-List.csv";
 const CACHE = path.join(os.tmpdir(), "contract-builder", "UK-Sanctions-List.csv");
-const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 const STOP = new Set([
   "limited",
@@ -27,20 +26,27 @@ function tokens(value) {
     .filter((word) => word && !STOP.has(word));
 }
 
-async function ensureList() {
-  fs.mkdirSync(path.dirname(CACHE), { recursive: true });
-  const fresh =
-    fs.existsSync(CACHE) && Date.now() - fs.statSync(CACHE).mtimeMs < MAX_AGE_MS;
-  if (fresh) return CACHE;
-  const response = await fetch(LIST_URL, {
-    headers: { "User-Agent": "ContractBuilder/1.0 (sanctions screening)" },
-  });
-  if (!response.ok) throw new Error(`UK Sanctions List returned ${response.status}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  const temp = `${CACHE}.part`;
-  fs.writeFileSync(temp, bytes);
-  fs.renameSync(temp, CACHE);
-  return CACHE;
+function discardScratch() {
+  for (const file of [CACHE, `${CACHE}.part`]) {
+    try {
+      fs.unlinkSync(file);
+    } catch {
+      // Already gone.
+    }
+  }
+}
+
+async function loadList() {
+  discardScratch();
+  try {
+    const response = await fetch(LIST_URL, {
+      headers: { "User-Agent": "ContractBuilder/1.0 (sanctions screening)" },
+    });
+    if (!response.ok) throw new Error(`UK Sanctions List returned ${response.status}`);
+    return Buffer.from(await response.arrayBuffer()).toString("utf8");
+  } finally {
+    discardScratch();
+  }
 }
 
 function splitCsv(line) {
@@ -72,8 +78,7 @@ function reportDate(firstLine) {
 }
 
 export async function screenNames({ companyName, previousNames = [], companyNumber, people = [] }) {
-  const file = await ensureList();
-  const text = fs.readFileSync(file, "utf8");
+  const text = await loadList();
   const lines = text.split(/\r?\n/);
   const listedOn = reportDate(lines[0]);
   const headerIndex = lines.findIndex((line) => line.startsWith("Last Updated,"));

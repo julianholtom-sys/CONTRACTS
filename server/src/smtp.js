@@ -110,7 +110,6 @@ async function sendOutlook({ to, subject, text, html, from }) {
     throw new Error("Outlook send script is missing");
   }
   const payloadPath = path.join(os.tmpdir(), `attest-mail-${Date.now()}-${Math.random().toString(16).slice(2)}.json`);
-  writeFileSync(payloadPath, JSON.stringify({ to, subject, text, html, from: from || "" }), "utf8");
   const powershell = path.join(
     process.env.SystemRoot || "C:\\Windows",
     "System32",
@@ -119,6 +118,7 @@ async function sendOutlook({ to, subject, text, html, from }) {
     "powershell.exe"
   );
   try {
+    writeFileSync(payloadPath, JSON.stringify({ to, subject, text, html, from: from || "" }), "utf8");
     const { stdout } = await execFileAsync(
       powershell,
       ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-PayloadPath", payloadPath],
