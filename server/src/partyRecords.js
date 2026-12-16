@@ -4,6 +4,7 @@ import { dropSignatureIfSignerChanged, signatureView } from "./savedSignatures.j
 import { downloadFiling, fetchCompanyRecord, filingLabel, normaliseCompanyNumber } from "./companiesHouse.js";
 import { screenNames } from "./sanctions.js";
 import { removeBytes, writeBytes } from "./storage.js";
+import { fileFinding, insuranceStatement, readInsurancePdf } from "./insuranceReading.js";
 
 function roleLabel(role) {
   return role === "authorised_signatory" ? "Authorised signatory" : "Director";
@@ -26,8 +27,18 @@ function filesFor(partyId) {
     .all(partyId);
 }
 
+function storedReading(file) {
+  if (!file?.reading_json) return null;
+  try {
+    return JSON.parse(file.reading_json);
+  } catch {
+    return null;
+  }
+}
+
 function publicFile(file) {
   if (!file) return null;
+  const reading = storedReading(file);
   return {
     id: file.id,
     source: file.source,
@@ -36,6 +47,7 @@ function publicFile(file) {
     original_name: file.original_name,
     mime: file.mime,
     created_at: file.created_at,
+    finding: reading ? fileFinding(reading) : "",
   };
 }
 
@@ -44,8 +56,20 @@ export function serializeRecord(row) {
   const registry = registryRow(row.id);
   const files = filesFor(row.id);
   const uploadView = ([key, label]) => {
-    const file = [...files].reverse().find((item) => item.source === "upload" && item.requirement_key === key);
-    return { key, label, file: publicFile(file) };
+    const group = files.filter((item) => item.source === "upload" && item.requirement_key === key);
+    if (key === "insurance_certificates") {
+      const statement = insuranceStatement(group.map(storedReading));
+      return {
+        key,
+        label,
+        many: true,
+        files: group.map(publicFile),
+        statement: statement.line,
+        complete: statement.complete,
+        file: null,
+      };
+    }
+    return { key, label, file: publicFile(group.at(-1)) };
   };
   const uploadViews = (PARTY_UPLOADS[row.kind] || []).map(uploadView);
   const fourWayViews = (FOUR_WAY_UPLOADS[row.kind] || []).map(uploadView);
@@ -104,7 +128,7 @@ export function serializeRecord(row) {
       : null,
     companiesHouseFiles: files.filter((file) => file.source === "companies_house").map(publicFile),
     uploads: uploadViews,
-    uploadsComplete: uploadViews.every((item) => item.file),
+    uploadsComplete: uploadViews.every((item) => (item.many ? item.complete : item.file)),
     fourWayUploads: fourWayViews.some((item) => item.file) || onFourWay(row) ? fourWayViews : [],
     signingUploads: (SIGNING_UPLOADS[row.kind] || []).map(uploadView),
     signature: signatureView(row),
@@ -369,7 +393,7 @@ function storedName(filing) {
   return `${filing.date || "filing"}`.replace(/[^\w]+/g, "").slice(0, 24);
 }
 
-export function savePartyUpload(partyId, requirementKey, file) {
+export async function savePartyUpload(partyId, requirementKey, file) {
   const party = partyRow(partyId);
   if (!party) throw new Error("Company record not found");
   const allowed = [
@@ -384,20 +408,28 @@ export function savePartyUpload(partyId, requirementKey, file) {
   if (!["application/pdf", "image/jpeg", "image/png"].includes(mime)) {
     throw new Error("Upload a PDF or an image");
   }
-  const previous = db
-    .prepare(
-      "SELECT * FROM party_files WHERE party_id = ? AND source = 'upload' AND requirement_key = ?"
-    )
-    .all(partyId, requirementKey);
-  for (const old of previous) removeStored(old);
-  db.prepare(
-    "DELETE FROM party_files WHERE party_id = ? AND source = 'upload' AND requirement_key = ?"
-  ).run(partyId, requirementKey);
+  const adding = requirementKey === "insurance_certificates";
+  if (!adding) {
+    const previous = db
+      .prepare(
+        "SELECT * FROM party_files WHERE party_id = ? AND source = 'upload' AND requirement_key = ?"
+      )
+      .all(partyId, requirementKey);
+    for (const old of previous) removeStored(old);
+    db.prepare(
+      "DELETE FROM party_files WHERE party_id = ? AND source = 'upload' AND requirement_key = ?"
+    ).run(partyId, requirementKey);
+  }
+  const reading = adding
+    ? mime === "application/pdf"
+      ? await readInsurancePdf(file.buffer)
+      : { readable: false, parts: { el: false, pl: false, pi: false, premium: false } }
+    : null;
   const stored = writeBytes("registry", `${partyId}-${requirementKey}-${file.originalname || "file"}`, file.buffer);
   db.prepare(
     `INSERT INTO party_files (
-      id, party_id, source, requirement_key, label, original_name, mime, storage_ref, file_hash, created_at
-    ) VALUES (?, ?, 'upload', ?, ?, ?, ?, ?, ?, ?)`
+      id, party_id, source, requirement_key, label, original_name, mime, storage_ref, file_hash, created_at, reading_json
+    ) VALUES (?, ?, 'upload', ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     newId(),
     partyId,
@@ -407,8 +439,20 @@ export function savePartyUpload(partyId, requirementKey, file) {
     mime,
     stored.storageRef,
     stored.sha256,
-    now()
+    now(),
+    reading ? JSON.stringify(reading) : null
   );
+  return getPartyRecord(partyId);
+}
+
+export function deletePartyUpload(partyId, fileId) {
+  const file = db
+    .prepare("SELECT * FROM party_files WHERE id = ? AND party_id = ? AND source = 'upload'")
+    .get(fileId, partyId);
+  if (!file) throw new Error("File not found");
+  if (file.requirement_key !== "insurance_certificates") throw new Error("Replace that document instead of deleting it");
+  removeStored(file);
+  db.prepare("DELETE FROM party_files WHERE id = ?").run(fileId);
   return getPartyRecord(partyId);
 }
 
@@ -532,7 +576,15 @@ export function packSources(envelopeId) {
     }
     const uploads = [...(PARTY_UPLOADS[kind] || []), ...(envelope?.party_shape === "four" ? FOUR_WAY_UPLOADS[kind] || [] : [])];
     for (const [key, uploadLabel] of uploads) {
-      const file = [...files].reverse().find((item) => item.source === "upload" && item.requirement_key === key);
+      const group = files.filter((item) => item.source === "upload" && item.requirement_key === key);
+      if (key === "insurance_certificates") {
+        const statement = insuranceStatement(group.map(storedReading));
+        if (!group.length) missing.push(`${label}: ${uploadLabel}`);
+        else if (statement.missing.length) missing.push(`${label}: insurance ${statement.line}`);
+        for (const file of group) documents.push({ ...docFromFile(roleKey, label, record, file), label: uploadLabel });
+        continue;
+      }
+      const file = group.at(-1);
       if (!file) {
         missing.push(`${label}: ${uploadLabel}`);
         continue;

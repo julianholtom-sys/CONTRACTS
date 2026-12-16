@@ -62,6 +62,7 @@ import {
   saveDocChecks,
   savePartyDetails,
   savePartyRecord,
+  deletePartyUpload,
   savePartyUpload,
 } from "./partyRecords.js";
 import {
@@ -397,9 +398,17 @@ app.post("/api/parties/:id/registry", async (req, res) => {
   }
 });
 
-app.post("/api/parties/:id/files", upload.single("file"), (req, res) => {
+app.post("/api/parties/:id/files", upload.single("file"), async (req, res) => {
   try {
-    res.status(201).json(savePartyUpload(req.params.id, req.body?.requirementKey, req.file));
+    res.status(201).json(await savePartyUpload(req.params.id, req.body?.requirementKey, req.file));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete("/api/parties/:id/files/:fileId", (req, res) => {
+  try {
+    res.json(deletePartyUpload(req.params.id, req.params.fileId));
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
