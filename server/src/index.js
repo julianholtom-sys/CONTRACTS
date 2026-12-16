@@ -97,7 +97,7 @@ import {
   verifyDns,
 } from "./domainVerify.js";
 import { mergeSmtp, smtpConfig, verifySmtp, deliverMail } from "./smtp.js";
-import { getComplianceCompany, publicCompliance, saveComplianceCompany } from "./compliance.js";
+import { applyLibraryCompliance, getComplianceCompany, publicCompliance, saveComplianceCompany } from "./compliance.js";
 import {
   applyAppendixPdfFields,
   applyMasterPdfFields,
@@ -454,6 +454,7 @@ app.post("/api/envelopes/:id/dd/checks", (req, res) => {
 });
 
 app.get("/api/compliance", (_req, res) => {
+  applyLibraryCompliance(null);
   res.json(publicCompliance(getComplianceCompany()));
 });
 
