@@ -7,7 +7,8 @@
     "dev": "concurrently -n server,client -c teal,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client && node scripts/migrate.mjs",
     "start": "node server.mjs",
-    "install:all": "npm install"
+    "install:all": "npm install",
+    "prepare": "node scripts/install-hooks.mjs"
   },
   "workspaces": [
     "client",

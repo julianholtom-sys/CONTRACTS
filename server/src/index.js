@@ -209,20 +209,33 @@ function clientMeta(req) {
 }
 
 const TOKEN_WINDOW_MS = 60 * 1000;
-const TOKEN_LIMIT = 8;
+const TOKEN_FAIL_LIMIT = 10;
+const TOKEN_OK_LIMIT = 120;
 const tokenBuckets = new Map();
 
-function rateLimited(key) {
+function bucketCount(key) {
   const nowMs = Date.now();
   const recent = (tokenBuckets.get(key) || []).filter((time) => nowMs - time < TOKEN_WINDOW_MS);
-  recent.push(nowMs);
   tokenBuckets.set(key, recent);
-  if (tokenBuckets.size > 2000) {
+  if (tokenBuckets.size > 4000) {
     for (const [name, times] of tokenBuckets) {
       if (!times.some((time) => nowMs - time < TOKEN_WINDOW_MS)) tokenBuckets.delete(name);
     }
   }
-  return recent.length > TOKEN_LIMIT;
+  return recent.length;
+}
+
+function bucketPush(key) {
+  const recent = tokenBuckets.get(key) || [];
+  recent.push(Date.now());
+  tokenBuckets.set(key, recent);
+  return recent.length;
+}
+
+// The published host's files do not say that it replaces X-Forwarded-For, so the
+// only address used here is the TCP peer. The value stays in this process.
+function clientAddressKey(req) {
+  return sha256(req.socket?.remoteAddress || "unknown");
 }
 
 function guardTokenLink(req, res, next) {
@@ -232,10 +245,24 @@ function guardTokenLink(req, res, next) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Content-Security-Policy", "sandbox");
   const raw = decodeURIComponent(pathName.split("/")[3] || "");
-  const address = req.socket?.remoteAddress || "local";
-  if (rateLimited(`ip:${address}`) || rateLimited(`token:${sha256(raw)}`)) {
+  const tokenKey = sha256(raw);
+  const addressKey = clientAddressKey(req);
+  if (
+    bucketCount(`fail-address:${addressKey}`) >= TOKEN_FAIL_LIMIT ||
+    bucketCount(`fail-token:${tokenKey}`) >= TOKEN_FAIL_LIMIT
+  ) {
     return res.status(429).json({ error: "Request rejected" });
   }
+  const token = resolveToken(raw);
+  if (!token) {
+    bucketPush(`fail-address:${addressKey}`);
+    bucketPush(`fail-token:${tokenKey}`);
+    return next();
+  }
+  if (bucketCount(`ok-token:${tokenKey}`) >= TOKEN_OK_LIMIT) {
+    return res.status(429).json({ error: "Request rejected" });
+  }
+  bucketPush(`ok-token:${tokenKey}`);
   next();
 }
 
