@@ -63,7 +63,19 @@ export function ensureRecordedCompliance() {
   return getComplianceCompany();
 }
 
-const LIBRARY_TEXT = ["intro_email_text", "email_signature_html", "email_signature_text"];
+const LIBRARY_TEXT = [
+  "display_name",
+  "legal_name",
+  "registered_office",
+  "from_address",
+  "intro_email_text",
+  "email_signature_html",
+  "email_signature_text",
+  "smtp_host",
+  "smtp_port",
+  "smtp_user",
+  "smtp_provider",
+];
 
 function placeholder(field, value) {
   const text = String(value || "").trim();
@@ -91,7 +103,12 @@ function shouldTakeSaved(field, current, saved) {
   const next = String(saved || "").trim();
   const have = String(current || "").trim();
   if (!next || next === have) return false;
-  return placeholder(field, have) || next.length > have.length;
+  if (field === "intro_email_text") return !have.includes("As part of the contracting process");
+  if (field === "email_signature_html") return !have.includes("gmail_signature");
+  if (field === "email_signature_text") return !have.toLowerCase().includes("verification & compliance onboarding");
+  if (field === "smtp_host") return !have || have.toLowerCase() === "smtp.gmail.com";
+  if (field === "smtp_port") return !Number(have);
+  return placeholder(field, have) || !have;
 }
 
 /** Keep a saved introductory email or signature when this copy only has a shorter stand-in. */
@@ -114,6 +131,8 @@ export function applyLibraryCompliance(libraryRow) {
   for (const field of LIBRARY_TEXT) {
     if (shouldTakeSaved(field, row[field], source[field])) patch[field] = source[field];
   }
+  if (patch.smtp_host && source.smtp_port) patch.smtp_port = source.smtp_port;
+  if (patch.smtp_host && source.smtp_user && !String(row.smtp_user || "").trim()) patch.smtp_user = source.smtp_user;
   if (!Object.keys(patch).length) return false;
   saveComplianceCompany(patch);
   return true;
