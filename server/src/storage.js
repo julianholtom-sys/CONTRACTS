@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { DATA_DIR, db, now, sha256 } from "./db.js";
+import { DATA_DIR, db, now } from "./db.js";
 import { findLibraryDir } from "./libraryPath.js";
+import { describeStoredFile } from "./storedFile.js";
 
 const ROOT = path.join(DATA_DIR, "files");
 
@@ -63,12 +64,18 @@ export function writeBytes(kind, fileName, bytes) {
   if (!dir) throw new Error(`Unknown storage kind: ${kind}`);
   const safe = fileName.replace(/[^\w.\-]+/g, "_");
   const storageRef = `${kind}/${safe}`;
-  const body = asBuffer(bytes);
+  const stored = describeStoredFile(asBuffer(bytes), safe);
+  const body = stored.bytes;
   db.prepare(
-    `INSERT INTO stored_files (storage_ref, bytes, created_at)
-     VALUES (?, ?, ?)
-     ON CONFLICT (storage_ref) DO UPDATE SET bytes = excluded.bytes, created_at = excluded.created_at`
-  ).run(storageRef, body, now());
+    `INSERT INTO stored_files (storage_ref, bytes, created_at, mime_type, byte_size, sha256)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (storage_ref) DO UPDATE SET
+       bytes = excluded.bytes,
+       created_at = excluded.created_at,
+       mime_type = excluded.mime_type,
+       byte_size = excluded.byte_size,
+       sha256 = excluded.sha256`
+  ).run(storageRef, body, now(), stored.mimeType, stored.byteSize, stored.sha256);
   try {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, safe), body);
@@ -78,8 +85,8 @@ export function writeBytes(kind, fileName, bytes) {
   mirrorLibrary(storageRef, body, true);
   return {
     storageRef,
-    sha256: sha256(body),
-    sizeBytes: body.length,
+    sha256: stored.sha256,
+    sizeBytes: stored.byteSize,
   };
 }
 
@@ -92,15 +99,15 @@ export function writeBase64Png(kind, fileName, dataUrl) {
 export function saveStoredRef(storageRef, bytes) {
   const ref = String(storageRef || "").replace(/\\/g, "/").replace(/^\/+/, "");
   if (!ref || ref.includes("..")) throw new Error("Invalid storage ref");
-  const body = asBuffer(bytes);
-  if (!body) throw new Error("Missing file");
+  const stored = describeStoredFile(asBuffer(bytes), ref);
+  const body = stored.bytes;
   const existing = db.prepare("SELECT 1 AS present FROM stored_files WHERE storage_ref = ?").get(ref);
   if (!existing) {
     db.prepare(
-      `INSERT INTO stored_files (storage_ref, bytes, created_at)
-       VALUES (?, ?, ?)
+      `INSERT INTO stored_files (storage_ref, bytes, created_at, mime_type, byte_size, sha256)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (storage_ref) DO NOTHING`
-    ).run(ref, body, now());
+    ).run(ref, body, now(), stored.mimeType, stored.byteSize, stored.sha256);
   }
   try {
     const dest = absolutePath(ref);
