@@ -1,6 +1,6 @@
 # Attest — project status
 
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 
 This file is the **cross-device continuity log**. Chat history does not reliably travel between phone and desktop agents. Keep this (and `AGENTS.md`) current in git.
 
@@ -327,6 +327,7 @@ Rules of the road:
 - [ ] Enter the real PAYE reference and insurance details on real company records (the test records carry placeholder values).
 - [x] Each supplier on a 4-way belongs to one broker (user decision, 14 Dec 2026). The lists stay empty until the companies are supplied.
 - [x] Hosted records stay in Postgres. Local runs use the same schema in PGlite (`.pglite/`). Uploaded files are stored there too. The old SQLite file is left in place and is not opened (15 Dec 2026).
+- [x] The templates page lists a broker’s schedules on Postgres. The old SQLite `instr` check is `strpos` (16 Dec 2026).
 - [x] Each contractor belongs to one broker (user decision, 14 Dec 2026). Union Payroll’s contractors are Ravelin Capital Group Limited (15556240, trading as Ravelin) and Milman Services Ltd (17262522, trading as Milman Services). E Street Management’s contractors are Ashworth Projects Inc Ltd (17065795, trading as Ashworth), Northfield Inc Limited (16658191, trading as Northfield Services) and Axiom Inc Limited (16989885, trading as Axiom). Companies House filings and the sanctions check are fetched onto each record. VAT, insurance, bank, payslip, payroll chain and director ID stay empty until the files are supplied. The directors’ emails were not on Companies House.
 
 ## Continuity for humans (any device)
