@@ -8,7 +8,7 @@ import { readBytes, writeBytes } from "./storage.js";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { migrate } from "./migrate.js";
 import { ensureAdminPassword } from "./auth.js";
-import { ensureRecordedCompliance } from "./compliance.js";
+import { applyLibraryCompliance, ensureRecordedCompliance } from "./compliance.js";
 import { saveBrokerSignatory, saveLibraryTemplate } from "./library.js";
 import { refreshPartyRegistry } from "./partyRecords.js";
 import { applyMasterPdfFields, ensureFallbackSupplierFields, ensureStoredDateFields } from "./documentFields.js";
@@ -693,7 +693,7 @@ async function ensureRecordedContractors() {
 
 export async function ensureSeed() {
   migrate();
-  const { importLibrary, exportLibrary } = await import("./fileLibrary.js");
+  const { importLibrary, exportLibrary, readLibraryRows } = await import("./fileLibrary.js");
   importLibrary();
   if (process.env.ATTEST_EXPORT_LIBRARY === "1") exportLibrary();
   let user = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
@@ -714,6 +714,7 @@ export async function ensureSeed() {
   }
   ensureAdminPassword();
   ensureRecordedCompliance();
+  applyLibraryCompliance(readLibraryRows("compliance_company")[0]);
   await ensureRecordedContractors();
   markSampleRecords();
   for (const template of db.prepare("SELECT id FROM templates").all()) {

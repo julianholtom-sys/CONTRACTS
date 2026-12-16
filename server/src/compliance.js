@@ -62,6 +62,41 @@ export function ensureRecordedCompliance() {
   return getComplianceCompany();
 }
 
+const LIBRARY_TEXT = ["intro_email_text", "email_signature_html", "email_signature_text"];
+
+function placeholder(field, value) {
+  const text = String(value || "").trim();
+  if (!text) return true;
+  return text === String(RECORDED[field] || "").trim();
+}
+
+/** Keep a saved introductory email or signature when a copy only has the built-in text. */
+export function keepSavedCompliance(existing, next) {
+  const out = { ...(next || {}) };
+  if (!existing) return out;
+  for (const field of LIBRARY_TEXT) {
+    const saved = String(existing[field] || "");
+    if (!saved.trim() || !placeholder(field, out[field])) continue;
+    if (saved.trim() !== String(out[field] || "").trim()) out[field] = existing[field];
+  }
+  return out;
+}
+
+/** Copy the library's introductory email and signature into this database when they are missing. */
+export function applyLibraryCompliance(libraryRow) {
+  if (!libraryRow) return false;
+  const row = getComplianceCompany();
+  const patch = {};
+  for (const field of LIBRARY_TEXT) {
+    const saved = String(libraryRow[field] || "");
+    if (!saved.trim() || !placeholder(field, row[field])) continue;
+    if (saved.trim() !== String(row[field] || "").trim()) patch[field] = libraryRow[field];
+  }
+  if (!Object.keys(patch).length) return false;
+  saveComplianceCompany(patch);
+  return true;
+}
+
 function sourceFromBroker() {
   return (
     db
