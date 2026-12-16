@@ -39,11 +39,15 @@ export function storedPaymentModels(value) {
 /** What a Word contract asks to be entered for each contract, beyond the parties. */
 export function wordContractNeeds(template) {
   if (!template?.docx_ref) return [];
-  const fields = docxTokens(readBytes(template.docx_ref)).fields;
+  try {
+    const fields = docxTokens(readBytes(template.docx_ref)).fields;
   return [
     ...(fields.has("engagement.contractor_fee") ? ["contractor_fee"] : []),
     ...(fields.has("engagement.payment_models") ? ["payment_models"] : []),
   ];
+  } catch {
+    return [];
+  }
 }
 
 export function missingEngagement(envelope, template) {
