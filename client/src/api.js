@@ -246,6 +246,7 @@ export const api = {
     request(`/api/entities/${id}/mail/disconnect`, { method: "POST" }),
   listEnvelopes: () => request("/api/envelopes"),
   getEnvelope: (id) => request(`/api/envelopes/${id}`),
+  deleteEnvelope: (id) => request(`/api/envelopes/${id}`, { method: "DELETE" }),
   createEnvelope: (body) =>
     request("/api/envelopes", {
       method: "POST",

@@ -84,7 +84,7 @@ import {
   submitDueDiligence,
 } from "./dueDiligence.js";
 import { seedDefaultEmailTemplates, listOutboundEmails } from "./mail.js";
-import { readBytes, writeBytes } from "./storage.js";
+import { readBytes, removeBytes, writeBytes } from "./storage.js";
 import { fetchRemoteImageDataUrl, normalizeGmailSignature } from "./gmailSignature.js";
 import {
   confirmVerifyCode,
@@ -1301,6 +1301,71 @@ app.get("/api/envelopes/:id", (req, res) => {
   res.json(bundle);
 });
 
+function contractFileRefs(id) {
+  const refs = [];
+  const envelope = db.prepare("SELECT dd_storage_ref FROM envelopes WHERE id = ?").get(id);
+  if (envelope?.dd_storage_ref) refs.push(envelope.dd_storage_ref);
+  for (const table of ["documents", "evidence_files", "word_pack_files", "pack_files"]) {
+    for (const row of db.prepare(`SELECT storage_ref FROM ${table} WHERE envelope_id = ?`).all(id)) {
+      if (row.storage_ref) refs.push(row.storage_ref);
+    }
+  }
+  for (const row of db.prepare("SELECT signature_asset_ref FROM signatures WHERE envelope_id = ?").all(id)) {
+    if (row.signature_asset_ref) refs.push(row.signature_asset_ref);
+  }
+  return refs;
+}
+
+function deleteCompletedContract(id) {
+  const envelope = db.prepare("SELECT id, status FROM envelopes WHERE id = ?").get(id);
+  if (!envelope) {
+    const error = new Error("Not found");
+    error.status = 404;
+    throw error;
+  }
+  if (envelope.status !== "completed") throw new Error("Only a completed contract can be deleted");
+  const refs = contractFileRefs(id);
+  const partyIds = db
+    .prepare("SELECT id FROM envelope_parties WHERE envelope_id = ?")
+    .all(id)
+    .map((row) => row.id);
+  db.prepare("DELETE FROM webhook_deliveries WHERE envelope_id = ?").run(id);
+  db.prepare("DELETE FROM events WHERE envelope_id = ?").run(id);
+  db.prepare("DELETE FROM outbound_emails WHERE envelope_id = ?").run(id);
+  if (partyIds.length) {
+    const marks = partyIds.map(() => "?").join(", ");
+    db.prepare(`DELETE FROM verification_results WHERE party_id IN (${marks})`).run(...partyIds);
+    db.prepare(`DELETE FROM party_access_tokens WHERE party_id IN (${marks})`).run(...partyIds);
+  }
+  for (const table of [
+    "evidence_files",
+    "signatures",
+    "field_values",
+    "documents",
+    "word_pack_files",
+    "pack_files",
+    "company_name_changes",
+    "dd_flags",
+    "envelope_doc_checks",
+    "envelope_pep_checks",
+    "envelope_fields",
+    "envelope_parties",
+  ]) {
+    db.prepare(`DELETE FROM ${table} WHERE envelope_id = ?`).run(id);
+  }
+  db.prepare("DELETE FROM envelopes WHERE id = ?").run(id);
+  for (const ref of refs) removeBytes(ref);
+}
+
+app.delete("/api/envelopes/:id", (req, res) => {
+  try {
+    deleteCompletedContract(req.params.id);
+    res.status(204).end();
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message || "Could not delete this contract" });
+  }
+});
+
 app.post("/api/envelopes", (req, res) => {
   try {
     let {
@@ -1536,24 +1601,67 @@ app.get("/api/envelopes/:id/documents/:kind", (req, res) => {
   res.send(readBytes(doc.storage_ref));
 });
 
-// Signing room (tokenized)
+function clientSigningSession(token, rawToken) {
+  const party = db.prepare("SELECT * FROM envelope_parties WHERE id = ?").get(token.party_id);
+  const envelope = db.prepare("SELECT title, status FROM envelopes WHERE id = ?").get(token.envelope_id);
+  const role = db.prepare("SELECT * FROM template_roles WHERE id = ?").get(party.role_id);
+  const fields = fieldsForParty(token.envelope_id, party.role_id).map((field) => ({
+    id: field.id,
+    label: field.label,
+    field_type: field.field_type,
+    required: field.required,
+    jump_page: field.jump_page,
+    source_label: field.source_label,
+  }));
+  const values = db
+    .prepare("SELECT field_id, value FROM field_values WHERE envelope_id = ? AND party_id = ?")
+    .all(token.envelope_id, party.id);
+  const checklist = evidenceChecklist(party.id).map((item) => ({
+    id: item.id,
+    label: item.label,
+    description: item.description,
+    satisfied: item.satisfied,
+    allow_multiple: item.allow_multiple,
+    files: (item.files || []).map((file) => ({ id: file.id, original_name: file.original_name })),
+  }));
+  const gate = evidenceGateOpen(party.id);
+  const actionable = getActionableParty(token.envelope_id);
+  return {
+    consent_text: CONSENT_TEXT,
+    party: {
+      signer_name: party.signer_name,
+      signer_role: party.signer_role,
+      role_label: role.label,
+      company_name: party.company_name,
+    },
+    envelope: { title: envelope?.title || "Contract", status: envelope?.status || "" },
+    fields,
+    values,
+    checklist,
+    gate: { ok: gate.ok },
+    is_turn: actionable?.id === party.id,
+    document_url: `/api/sign/${rawToken}/document`,
+  };
+}
+
+function sendPdf(res, bytes, filename) {
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `inline; filename="${filename}"`);
+  res.send(bytes);
+}
+
+// Signing room (tokenized). The client sees the contract they sign and the documents they add.
 app.get("/api/sign/:token", (req, res) => {
   const token = resolveToken(req.params.token);
   if (!token) return res.status(401).json({ error: "Invalid or expired token" });
   const { ip, userAgent } = clientMeta(req);
-  const party = db.prepare("SELECT * FROM envelope_parties WHERE id = ?").get(token.party_id);
-  const envelope = getEnvelopeBundle(token.envelope_id);
-  const role = db.prepare("SELECT * FROM template_roles WHERE id = ?").get(party.role_id);
-  const fields = fieldsForParty(token.envelope_id, party.role_id);
-  const values = db
-    .prepare("SELECT * FROM field_values WHERE envelope_id = ? AND party_id = ?")
-    .all(token.envelope_id, party.id);
+  const party = db.prepare("SELECT status FROM envelope_parties WHERE id = ?").get(token.party_id);
 
   if (party.status === "notified") {
-    db.prepare("UPDATE envelope_parties SET status = 'viewed' WHERE id = ?").run(party.id);
+    db.prepare("UPDATE envelope_parties SET status = 'viewed' WHERE id = ?").run(token.party_id);
     appendEvent({
       envelopeId: token.envelope_id,
-      partyId: party.id,
+      partyId: token.party_id,
       actor: "party",
       eventType: "document_viewed",
       ip,
@@ -1561,21 +1669,19 @@ app.get("/api/sign/:token", (req, res) => {
     });
   }
 
-  const checklist = evidenceChecklist(party.id);
-  const gate = evidenceGateOpen(party.id);
-  const actionable = getActionableParty(token.envelope_id);
+  res.json(clientSigningSession(token, req.params.token));
+});
 
-  res.json({
-    consent_text: CONSENT_TEXT,
-    party: { ...party, role_key: role.role_key, role_label: role.label },
-    envelope,
-    fields,
-    values,
-    checklist,
-    gate,
-    is_turn: actionable?.id === party.id,
-    document_url: `/api/envelopes/${token.envelope_id}/documents/baked`,
-  });
+app.get("/api/sign/:token/document", (req, res) => {
+  const token = resolveToken(req.params.token);
+  if (!token) return res.status(401).json({ error: "Invalid or expired token" });
+  const doc = db
+    .prepare(
+      "SELECT * FROM documents WHERE envelope_id = ? AND kind = 'baked' ORDER BY created_at DESC LIMIT 1"
+    )
+    .get(token.envelope_id);
+  if (!doc) return res.status(404).json({ error: "The contract is not ready yet" });
+  sendPdf(res, readBytes(doc.storage_ref), "contract.pdf");
 });
 
 app.post("/api/sign/:token/fields", (req, res) => {
@@ -1744,11 +1850,7 @@ app.post("/api/sign/:token/sign", async (req, res) => {
       });
     }
 
-    res.json({
-      ok: true,
-      ...result,
-      envelope: getEnvelopeBundle(token.envelope_id),
-    });
+    res.json({ ok: true, completed: !result.nextPartyId });
   } catch (err) {
     res.status(400).json({ error: err.message || "Sign failed" });
   }
@@ -1775,7 +1877,7 @@ app.post("/api/sign/:token/decline", (req, res) => {
     ip,
     userAgent,
   });
-  res.json(getEnvelopeBundle(token.envelope_id));
+  res.json({ ok: true, status: "declined" });
 });
 
 // Dev helper: mint a fresh link for a party (staff)
