@@ -7,11 +7,13 @@ async function request(path, options = {}) {
   }
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
+    const text = await res.text();
     try {
-      const body = await res.json();
+      const body = JSON.parse(text);
       if (body?.error) message = body.error;
     } catch {
-      /* ignore */
+      const snippet = text.replace(/\s+/g, " ").trim().slice(0, 140);
+      if (snippet) message = `Request failed (${res.status}): ${snippet}`;
     }
     throw new Error(message);
   }
