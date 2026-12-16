@@ -95,7 +95,7 @@ import {
   clearVerification,
   verifyDns,
 } from "./domainVerify.js";
-import { smtpConfig, verifySmtp, deliverMail } from "./smtp.js";
+import { mergeSmtp, smtpConfig, verifySmtp, deliverMail } from "./smtp.js";
 import { getComplianceCompany, publicCompliance, saveComplianceCompany } from "./compliance.js";
 import {
   applyAppendixPdfFields,
@@ -160,11 +160,13 @@ function publicBase(req) {
 await ensureSeed();
 
 const app = express();
+app.set("case sensitive routing", true);
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: "20mb" }));
 app.use((req, res, next) => {
-  if (!req.path.startsWith("/api")) return next();
-  if (isPublicApi(req) || req.path.startsWith("/api/auth/")) return next();
+  const pathName = String(req.path || "").toLowerCase();
+  if (!pathName.startsWith("/api")) return next();
+  if (isPublicApi(req) || pathName.startsWith("/api/auth/")) return next();
   const user = userFromRequest(req);
   if (!user) return res.status(401).json({ error: "Sign in required" });
   req.user = user;
@@ -812,8 +814,7 @@ app.post("/api/entities/:id/mail/test-send", async (req, res) => {
     .get(req.params.id);
   if (!entity) return res.status(404).json({ error: "Not found" });
   try {
-    const merged = { ...entity, ...(req.body || {}) };
-    if (!String(req.body?.smtp_pass || "").trim()) merged.smtp_pass = entity.smtp_pass;
+    const merged = mergeSmtp(entity, req.body || {});
     const to = merged.from_address || entity.from_address;
     const delivery = await deliverMail({
       entity: merged,
@@ -2035,7 +2036,7 @@ if (isProd) {
   const clientDist = path.resolve(__dirname, "../../client/dist");
   app.use(express.static(clientDist));
   app.get("*", (req, res, next) => {
-    if (req.path.startsWith("/api")) return next();
+    if (String(req.path || "").toLowerCase().startsWith("/api")) return next();
     res.sendFile(path.join(clientDist, "index.html"));
   });
 }

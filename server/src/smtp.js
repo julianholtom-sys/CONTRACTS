@@ -52,13 +52,26 @@ function transportFromConfig(smtp) {
   });
 }
 
-export async function verifySmtp(entity = {}, overrides = {}) {
+/** Settings typed on the form, without pointing a saved password at a different server. */
+export function mergeSmtp(entity = {}, overrides = {}) {
   const merged = { ...entity };
-  for (const key of ["smtp_host", "smtp_port", "smtp_user", "smtp_pass", "from_address"]) {
-    if (overrides[key] != null && String(overrides[key]).trim() !== "") {
-      merged[key] = overrides[key];
-    }
+  const suppliedPass = String(overrides.smtp_pass || "").trim();
+  const nextHost = String(overrides.smtp_host ?? entity.smtp_host ?? "").trim().toLowerCase();
+  const nextPort = String(overrides.smtp_port ?? entity.smtp_port ?? "").trim();
+  const savedHost = String(entity.smtp_host || "").trim().toLowerCase();
+  const savedPort = String(entity.smtp_port || "").trim();
+  if (suppliedPass === "" && (nextHost !== savedHost || nextPort !== savedPort)) {
+    throw new Error("Enter the mailbox password to test a different server.");
   }
+  for (const key of ["smtp_host", "smtp_port", "smtp_user", "from_address"]) {
+    if (overrides[key] != null && String(overrides[key]).trim() !== "") merged[key] = overrides[key];
+  }
+  if (suppliedPass) merged.smtp_pass = suppliedPass;
+  return merged;
+}
+
+export async function verifySmtp(entity = {}, overrides = {}) {
+  const merged = mergeSmtp(entity, overrides);
   const smtp = smtpConfig(merged);
   if (!smtp) {
     throw new Error(
