@@ -73,6 +73,7 @@ Broker setup is where company details, the front cover, the back cover, and the 
 - **Pack layout:** the broker’s front cover with the pack details drawn into its panel (or a generated cover in the same style), alternating branded headers, page numbers and the pack reference in the footer, bordered tables with Clear (green tick) / Flag (red cross) / N/A results, a divider page before each company’s annexes (headed like its Part), an annex index grouped by the same Part headings, annexes numbered 1–n, and every annex page framed and captioned “Annex n: Document, DD/MM/YYYY”. Layout helpers are in `server/src/packLayout.js`. The v7 brief (item 31) applies to 3-way and 4-way packs alike.
 - Hash-chained event log kept in the database only (not shown or printed anywhere, item 33); baked PDF on disk.
 - On completion, the signed PDF binds every requested attachment. There is no audit trail page. All parties get that same bound copy. The client’s signing link shows that contract and the client’s own uploads. The due diligence records and the other parties’ files stay on the staff pages. **Completed contracts** on the contracts page lists each finished contract so it can be viewed, downloaded or deleted (16 Dec 2026).
+- The published sign-in form posts to the API. A request that arrives without the `/api` prefix, or as a full address, is put back on `/api/auth/login` before it is handled (16 Dec 2026).
 
 ## Brand / UI
 
