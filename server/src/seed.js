@@ -207,30 +207,24 @@ function ensurePublishedLogo(entityId, fileName, label) {
   if (!fileName) return;
   const filePath = path.join(PUBLIC_DIR, fileName);
   if (!fs.existsSync(filePath)) return;
-  const bytes = fs.readFileSync(filePath);
-  const stored = writeBytes("assets", `${entityId}-logo.png`, bytes);
   const entity = db.prepare("SELECT * FROM entities WHERE id = ?").get(entityId);
   const brand = JSON.parse(entity.brand_json || "{}");
   const current = brand.logo_asset_id
-    ? db.prepare("SELECT * FROM entity_assets WHERE id = ?").get(brand.logo_asset_id)
+    ? db.prepare("SELECT * FROM entity_assets WHERE id = ? AND is_active = 1").get(brand.logo_asset_id)
     : db
         .prepare(
           "SELECT * FROM entity_assets WHERE entity_id = ? AND kind = 'logo' AND is_active = 1 ORDER BY created_at DESC LIMIT 1"
         )
         .get(entityId);
-  let logoId = current?.id;
-  if (current) {
-    db.prepare(
-      "UPDATE entity_assets SET name = ?, storage_ref = ?, mime = ?, is_active = 1 WHERE id = ?"
-    ).run(`${label} logo`, stored.storageRef, "image/png", current.id);
-  } else {
-    logoId = newId();
-    db.prepare(
-      `INSERT INTO entity_assets (
-        id, entity_id, kind, name, storage_ref, mime, page_size, is_active, created_at
-      ) VALUES (?, ?, 'logo', ?, ?, 'image/png', 'A4', 1, ?)`
-    ).run(logoId, entityId, `${label} logo`, stored.storageRef, now());
-  }
+  if (current) return;
+  const bytes = fs.readFileSync(filePath);
+  const stored = writeBytes("assets", `${entityId}-logo.png`, bytes);
+  const logoId = newId();
+  db.prepare(
+    `INSERT INTO entity_assets (
+      id, entity_id, kind, name, storage_ref, mime, page_size, is_active, created_at
+    ) VALUES (?, ?, 'logo', ?, ?, 'image/png', 'A4', 1, ?)`
+  ).run(logoId, entityId, `${label} logo`, stored.storageRef, now());
   brand.logo_asset_id = logoId;
   db.prepare("UPDATE entities SET brand_json = ? WHERE id = ?").run(JSON.stringify(brand), entityId);
 }

@@ -115,6 +115,98 @@ function preferSavedPack(entityId, contractType) {
   }
 }
 
+function preferSavedAssets(ids) {
+  const rows = readLibraryRows("entity_assets").filter((row) => row?.is_active && row.entity_id && row.id);
+  const best = new Map();
+  for (const row of rows) {
+    const entityId = ids.get(row.entity_id) || row.entity_id;
+    if (!db.prepare("SELECT id FROM entities WHERE id = ? AND is_active = 1").get(entityId)) continue;
+    const key = `${entityId}:${row.kind}`;
+    const prev = best.get(key);
+    if (!prev || String(row.created_at || "") > String(prev.row.created_at || "")) best.set(key, { entityId, row });
+  }
+  for (const { entityId, row } of best.values()) {
+    const ref = ensureStored(row.storage_ref);
+    const saved = db.prepare("SELECT id, entity_id FROM entity_assets WHERE id = ?").get(row.id);
+    if (saved && saved.entity_id !== entityId) {
+      db.prepare("UPDATE entity_assets SET entity_id = ? WHERE id = ?").run(entityId, row.id);
+    }
+    if (!ref || !saved) continue;
+    db.prepare("UPDATE entity_assets SET is_active = 0 WHERE entity_id = ? AND kind = ? AND id != ?").run(entityId, row.kind, row.id);
+    db.prepare("UPDATE entity_assets SET is_active = 1, storage_ref = ?, name = ? WHERE id = ?").run(ref, row.name || "", row.id);
+    if (row.kind !== "logo") continue;
+    const entity = db.prepare("SELECT brand_json FROM entities WHERE id = ?").get(entityId);
+    const brand = JSON.parse(entity?.brand_json || "{}");
+    brand.logo_asset_id = row.id;
+    db.prepare("UPDATE entities SET brand_json = ? WHERE id = ?").run(JSON.stringify(brand), entityId);
+  }
+}
+
+function restorePartyFiles(ids) {
+  const parties = withBroker(readLibraryRows("directory_parties"), ids);
+  const fileTarget = new Map();
+  for (const row of parties) {
+    if (!row?.id || !row.entity_id) continue;
+    if (!db.prepare("SELECT id FROM entities WHERE id = ?").get(row.entity_id)) continue;
+    let targetId = row.id;
+    if ((row.kind === "contractor" || row.kind === "supplier") && row.company_number) {
+      const existing = db
+        .prepare(
+          "SELECT id FROM directory_parties WHERE kind = ? AND entity_id = ? AND company_number = ? AND id != ?"
+        )
+        .get(row.kind, row.entity_id, row.company_number, row.id);
+      if (existing) targetId = existing.id;
+    }
+    if (row.kind === "broker") {
+      const existing = db
+        .prepare(
+          "SELECT id FROM directory_parties WHERE kind = 'broker' AND entity_id = ? AND id != ? ORDER BY created_at LIMIT 1"
+        )
+        .get(row.entity_id, row.id);
+      if (existing) targetId = existing.id;
+    }
+    if (targetId !== row.id) fileTarget.set(row.id, targetId);
+    if (row.signature_ref) ensureStored(row.signature_ref);
+    if (targetId !== row.id && row.signature_ref) {
+      db.prepare(
+        `UPDATE directory_parties
+         SET signature_ref = CASE WHEN signature_ref IS NULL OR trim(signature_ref) = '' THEN ? ELSE signature_ref END,
+             signature_method = CASE WHEN signature_method IS NULL OR trim(signature_method) = '' THEN ? ELSE signature_method END
+         WHERE id = ?`
+      ).run(row.signature_ref, row.signature_method || "", targetId);
+    }
+  }
+  try {
+    mergeRows(
+      "directory_parties",
+      parties.filter((row) => row?.id && !fileTarget.has(row.id))
+    );
+  } catch {
+    // Parties this copy cannot store stay out of the list.
+  }
+  const files = readLibraryRows("party_files").map((file) => {
+    if (!file) return file;
+    if (file.storage_ref) ensureStored(file.storage_ref);
+    const target = fileTarget.get(file.party_id);
+    return target ? { ...file, party_id: target } : file;
+  });
+  try {
+    mergeRows("party_files", files);
+  } catch {
+    // A document whose company record is missing is left in the library.
+  }
+  for (const file of files) {
+    if (!file?.id || !file.party_id) continue;
+    const saved = db.prepare("SELECT party_id FROM party_files WHERE id = ?").get(file.id);
+    if (!saved || saved.party_id === file.party_id) continue;
+    try {
+      db.prepare("UPDATE party_files SET party_id = ? WHERE id = ?").run(file.party_id, file.id);
+    } catch {
+      // The document stays on the record that already holds it.
+    }
+  }
+}
+
 /**
  * Put the contracts, packs and other files saved in server/library onto the brokers
  * this database actually has. A broker created with a new id still receives the files
@@ -189,6 +281,8 @@ export function restoreSavedLibrary() {
     }
     if (entityId && row.contract_type) preferSavedPack(entityId, row.contract_type);
   }
+  preferSavedAssets(ids);
+  restorePartyFiles(ids);
   restored = true;
   return { restored: true };
   } catch (err) {
