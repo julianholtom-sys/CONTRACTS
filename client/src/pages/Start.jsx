@@ -19,6 +19,7 @@ export default function Start() {
       </div>
       <p className="start-links">
         <Link to="/contracts">Contracts already in progress</Link>
+        <Link to="/contracts#completed">Completed contracts</Link>
         <Link to="/brokers">Brokers</Link>
         <Link to="/contractors">Contractors</Link>
         <Link to="/suppliers">Suppliers</Link>

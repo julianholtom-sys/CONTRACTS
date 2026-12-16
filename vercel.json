@@ -1,5 +1,9 @@
 {
   "buildCommand": "npm run build",
-  "outputDirectory": "client/dist",
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+  "framework": "express",
+  "functions": {
+    "server.mjs": {
+      "includeFiles": "{client/dist/**,server/src/**}"
+    }
+  }
 }
