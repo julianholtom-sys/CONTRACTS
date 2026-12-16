@@ -1,14 +1,12 @@
 import { parentPort, workerData } from "node:worker_threads";
+import { redactDatabaseUrl } from "./databaseUrl.js";
 import { execSql, querySql, sql } from "./sql.js";
 
 const { port, shared } = workerData;
 const sync = new Int32Array(shared);
 
 function safe(error) {
-  const secret = process.env.DATABASE_URL || "";
-  let message = error?.message || "database error";
-  if (secret) message = message.split(secret).join("[redacted]");
-  return message;
+  return redactDatabaseUrl(error?.message || "database error");
 }
 
 function reply(message) {

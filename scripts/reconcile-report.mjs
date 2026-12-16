@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
+import { databaseUrl, redactDatabaseUrl } from "../server/src/databaseUrl.js";
 
 const SECRET_COLUMNS = new Set(["password", "password_hash", "smtp_pass", "token_hash"]);
 const SKIP_TABLES = new Set(["sessions"]);
@@ -60,15 +61,19 @@ async function openSource(source) {
     };
   }
   if (source === "DATABASE_URL") {
-    const connectionString = process.env.DATABASE_URL?.trim() ?? "";
-    if (!connectionString) fail("DATABASE_URL is not set");
+    let connectionString = "";
+    try {
+      connectionString = databaseUrl();
+    } catch (error) {
+      fail(redactDatabaseUrl(error.message));
+    }
     const client = new pg.Client({ connectionString });
     try {
       await client.connect();
       await client.query("SET default_transaction_read_only = on");
-    } catch {
+    } catch (error) {
       await client.end().catch(() => undefined);
-      fail("database read failed");
+      fail(redactDatabaseUrl(error.message) || "database read failed");
     }
     return {
       source: "DATABASE_URL",

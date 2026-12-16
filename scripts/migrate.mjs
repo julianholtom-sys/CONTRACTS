@@ -2,22 +2,30 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { databaseUrl, redactDatabaseUrl } from "../server/src/databaseUrl.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const url = process.env.DATABASE_URL?.trim() ?? "";
 const files = (await readdir(path.join(root, "migrations")).catch(() => []))
   .filter((file) => file.endsWith(".sql"))
   .sort();
-if (url === "" || files.length === 0) {
+let url = "";
+try {
+  url = databaseUrl();
+} catch (error) {
+  console.error(redactDatabaseUrl(error.message));
+  process.exit(1);
+}
+if (files.length === 0) {
   console.log("migrate: nothing to do");
   process.exit(0);
 }
-// The session lock needs a direct connection: DATABASE_URL may go through a
-// transaction pooler, which would keep the lock after this script exits.
-const client = new pg.Client({
-  connectionString: process.env.DATABASE_URL_UNPOOLED?.trim() || url,
-});
-await client.connect();
+const client = new pg.Client({ connectionString: url });
+try {
+  await client.connect();
+} catch (error) {
+  console.error(redactDatabaseUrl(error.message));
+  process.exit(1);
+}
 try {
   await client.query("set lock_timeout = '60s'");
   await client.query("select pg_advisory_lock(7272741)");
@@ -39,6 +47,9 @@ try {
       throw error;
     }
   }
+} catch (error) {
+  console.error(redactDatabaseUrl(error.message));
+  process.exitCode = 1;
 } finally {
   await client.end();
 }
