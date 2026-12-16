@@ -398,9 +398,10 @@ function recordFiles(record, key) {
   const files = db
     .prepare("SELECT * FROM party_files WHERE party_id = ? AND source = 'upload' ORDER BY created_at ASC")
     .all(record.id);
-  return wanted
-    .map((requirement) => [...files].reverse().find((file) => file.requirement_key === requirement))
-    .filter(Boolean);
+  return wanted.flatMap((requirement) => {
+    const hits = files.filter((file) => file.requirement_key === requirement);
+    return requirement === "insurance_certificates" ? hits : hits.slice(-1);
+  });
 }
 
 /** The files for one upload: those attached to the pack, else those on the contractor's record. */

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import { emptyParty } from "../PartyFields.jsx";
+import ConfirmDialog from "../ConfirmDialog.jsx";
 import SaveProgressBar from "../SaveProgressBar.jsx";
 import SavedSignature from "../SavedSignature.jsx";
 
@@ -91,6 +92,7 @@ function PartyEditor({ kind, copy, id }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
+  const [removing, setRemoving] = useState(null);
   const formRef = useRef(null);
 
   useEffect(() => {
@@ -188,6 +190,19 @@ function PartyEditor({ kind, copy, id }) {
       setError(err.message);
     } finally {
       setBusy("");
+    }
+  }
+
+  async function onRemoveFile(file) {
+    setBusy(file.id);
+    setError("");
+    try {
+      setRecord(await api.deletePartyFile(record.id, file.id));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy("");
+      setRemoving(null);
     }
   }
 
@@ -358,7 +373,13 @@ function PartyEditor({ kind, copy, id }) {
           <section className="panel form-grid" style={{ marginTop: "1rem" }}>
             <h2>Documents to add</h2>
             {record.uploads.map((item) => (
-              <UploadRow key={item.key} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
+              <UploadRow
+                key={item.key}
+                item={item}
+                disabled={Boolean(busy)}
+                onUpload={onUpload}
+                onRemove={item.many ? setRemoving : null}
+              />
             ))}
           </section>
           {record.fourWayUploads?.length ? (
@@ -390,24 +411,53 @@ function PartyEditor({ kind, copy, id }) {
         </>
       ) : null}
       <SaveProgressBar dirty={formDirty || detailsDirty} saving={busy === "save"} onSave={onSaveProgress} />
+      {removing ? (
+        <ConfirmDialog
+          title="Are you sure?"
+          message={`Delete ${removing.original_name || "this insurance file"}?`}
+          confirmLabel="Yes, delete"
+          busy={busy === removing.id}
+          busyLabel="Deleting…"
+          onCancel={() => (busy ? null : setRemoving(null))}
+          onConfirm={() => onRemoveFile(removing)}
+        />
+      ) : null}
     </div>
   );
 }
 
-function UploadRow({ item, disabled, onUpload }) {
+function UploadRow({ item, disabled, onUpload, onRemove }) {
+  const held = item.many ? item.files?.length : item.file;
+  const done = item.many ? item.complete : Boolean(item.file);
   return (
     <div>
       <strong>
         {item.label}{" "}
-        <span className={`badge ${item.file ? "completed" : "draft"}`}>{item.file ? "on file" : "needed"}</span>
+        <span className={`badge ${done ? "completed" : "draft"}`}>{done ? "on file" : "needed"}</span>
       </strong>
-      {item.file ? <p className="meta">{item.file.original_name}</p> : null}
+      {item.many ? (
+        <p className="muted">One file can hold every policy. Separate files can be added too.</p>
+      ) : null}
+      {item.many
+        ? (item.files || []).map((file) => (
+            <p key={file.id} className="meta">
+              {file.original_name}
+              {file.finding ? ` — ${file.finding}` : ""}{" "}
+              <button type="button" className="link-button" disabled={disabled} onClick={() => onRemove(file)}>
+                Remove
+              </button>
+            </p>
+          ))
+        : item.file ? (
+            <p className="meta">{item.file.original_name}</p>
+          ) : null}
+      {item.statement ? <p className="meta">{item.statement}</p> : null}
       <label className="muted">
-        {item.file ? "Replace" : "Upload"}
+        {item.many ? "Add a file" : held ? "Replace" : "Upload"}
         <input
           type="file"
           accept=".pdf,.png,.jpg,.jpeg"
-          aria-label={`${item.file ? "Replace" : "Upload"} ${item.label}`}
+          aria-label={`${item.many ? "Add" : held ? "Replace" : "Upload"} ${item.label}`}
           disabled={disabled}
           onChange={(e) => {
             const file = e.target.files?.[0];

@@ -80,6 +80,7 @@ export const api = {
     return request(`/api/parties/${id}/files`, { method: "POST", body });
   },
   partyFileUrl: (id, fileId) => `/api/parties/${id}/files/${fileId}`,
+  deletePartyFile: (id, fileId) => request(`/api/parties/${id}/files/${fileId}`, { method: "DELETE" }),
   savePartySignature: (id, signature) =>
     request(`/api/parties/${id}/signature`, {
       method: "PUT",

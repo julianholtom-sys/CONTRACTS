@@ -297,6 +297,7 @@ export function migrate() {
     );
   `);
   ensureColumn("party_files", "source_ref", "TEXT");
+  ensureColumn("party_files", "reading_json", "TEXT");
   ensureColumn("directory_parties", "is_sample", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn("directory_parties", "company_number", "TEXT NOT NULL DEFAULT ''");
   ensureColumn("directory_parties", "signature_ref", "TEXT");
