@@ -100,7 +100,5 @@ export function isPublicApi(req) {
   if (pathName === "/api/health") return true;
   if (pathName.startsWith("/api/sign/")) return true;
   if (pathName.startsWith("/api/diligence/")) return true;
-  if (req.method === "GET" && /^\/api\/envelopes\/[^/]+\/documents\//.test(pathName)) return true;
-  if (req.method === "GET" && /^\/api\/envelopes\/[^/]+\/due-diligence$/.test(pathName)) return true;
   return false;
 }

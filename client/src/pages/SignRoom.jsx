@@ -72,7 +72,6 @@ export default function SignRoom() {
         typedName: signature.text || session.party.signer_name,
       });
       setDone(true);
-      await reload();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -251,7 +250,9 @@ export default function SignRoom() {
 
           {error ? <p className="error">{error}</p> : null}
           {done ? (
-            <p className="meta">Signature captured. Status: {session.envelope.status}</p>
+            <p className="meta">
+              Signed. The completed contract has been sent to you, and a copy is kept in Contract Builder.
+            </p>
           ) : null}
 
           <button
@@ -259,6 +260,7 @@ export default function SignRoom() {
             type="button"
             disabled={
               busy ||
+              done ||
               !consent ||
               !signature ||
               !session.is_turn ||
