@@ -653,7 +653,6 @@ function companyFacts(record, documents, annexNo, { pep, packDay, contractor }) 
       insuranceRow("el"),
       insuranceRow("pl"),
       insuranceRow("pi"),
-      [result(has("pi_schedule")), "Professional Indemnity policy schedule and wording", annex("pi_schedule")],
       [result(has("bank")), "Bank statement for the account paying workers and HMRC", annex("bank")],
       [result(has("payslip")), "Illustrative payslip", annex("payslip")],
       [
@@ -665,11 +664,11 @@ function companyFacts(record, documents, annexNo, { pep, packDay, contractor }) 
   } else {
     const added = addedEmployerCheck(contractor, packDay);
     const evidence = documents.filter(
-      (doc) => doc.partyId === contractor?.directoryId && ["el_supplier_certificate", "el_supplier_pages"].includes(doc.requirementKey)
+      (doc) => doc.partyId === contractor?.directoryId && doc.requirementKey === "insurance_certificates"
     );
     declarations.push(
       [result(has("paye_letter")), "HMRC PAYE registration letter", annex("paye_letter")],
-      [evidence.length === 2 ? added.result : "flag", added.text, annexList(evidence.map((doc) => annexNo[doc.key]))]
+      [evidence.length ? added.result : "flag", added.text, annexList(evidence.map((doc) => annexNo[doc.key]))]
     );
   }
 
