@@ -1,17 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
-import { DATA_DIR, db } from "./db.js";
+import { db } from "./db.js";
 import { keepSavedCompliance } from "./compliance.js";
 import { mergeRows } from "./fileSync.js";
+import { findLibraryDir } from "./libraryPath.js";
 import { readBytes, saveStoredRef } from "./storage.js";
 
 export function libraryDir() {
-  const candidates = [
-    path.resolve(DATA_DIR, "../library"),
-    path.resolve(process.cwd(), "server/library"),
-    path.resolve(process.cwd(), "library"),
-  ];
-  return candidates.find((dir) => fs.existsSync(path.join(dir, "records.json"))) || candidates[0];
+  return findLibraryDir();
 }
 
 function libraryPaths() {
