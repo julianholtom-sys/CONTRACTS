@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { db, now } from "./db.js";
 import { smtpConfig } from "./smtp.js";
 
@@ -70,27 +73,53 @@ function placeholder(field, value) {
   return text === String(RECORDED[field] || "").trim();
 }
 
-/** Keep a saved introductory email or signature when a copy only has the built-in text. */
+function bundledCompliance() {
+  try {
+    const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "saved-compliance.json");
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function richerCompliance(libraryRow) {
+  const bundled = bundledCompliance();
+  const libraryScore =
+    String(libraryRow?.intro_email_text || "").trim().length +
+    String(libraryRow?.email_signature_html || "").trim().length;
+  const bundledScore =
+    String(bundled?.intro_email_text || "").trim().length +
+    String(bundled?.email_signature_html || "").trim().length;
+  if (bundled && bundledScore > libraryScore) return bundled;
+  return libraryRow || bundled;
+}
+
+function shouldTakeSaved(field, current, saved) {
+  const next = String(saved || "").trim();
+  const have = String(current || "").trim();
+  if (!next || next === have) return false;
+  return placeholder(field, have) || next.length > have.length;
+}
+
+/** Keep a saved introductory email or signature when this copy only has a shorter stand-in. */
 export function keepSavedCompliance(existing, next) {
   const out = { ...(next || {}) };
-  if (!existing) return out;
+  const saved = richerCompliance(existing);
+  if (!saved) return out;
   for (const field of LIBRARY_TEXT) {
-    const saved = String(existing[field] || "");
-    if (!saved.trim() || !placeholder(field, out[field])) continue;
-    if (saved.trim() !== String(out[field] || "").trim()) out[field] = existing[field];
+    if (shouldTakeSaved(field, out[field], saved[field])) out[field] = saved[field];
   }
   return out;
 }
 
-/** Copy the library's introductory email and signature into this database when they are missing. */
+/** Put the saved introductory email and signature back when this database has a shorter copy. */
 export function applyLibraryCompliance(libraryRow) {
-  if (!libraryRow) return false;
+  const source = richerCompliance(libraryRow);
+  if (!source) return false;
   const row = getComplianceCompany();
   const patch = {};
   for (const field of LIBRARY_TEXT) {
-    const saved = String(libraryRow[field] || "");
-    if (!saved.trim() || !placeholder(field, row[field])) continue;
-    if (saved.trim() !== String(row[field] || "").trim()) patch[field] = libraryRow[field];
+    if (shouldTakeSaved(field, row[field], source[field])) patch[field] = source[field];
   }
   if (!Object.keys(patch).length) return false;
   saveComplianceCompany(patch);
