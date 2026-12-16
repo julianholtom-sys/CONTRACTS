@@ -96,7 +96,7 @@ function keepFilled(existing, next) {
   return out;
 }
 
-export function importLibrary() {
+export function importLibrary({ files: loadFiles = true } = {}) {
   if (importing) return { files: 0, inserted: 0, filled: 0 };
   importing = true;
   const { files: fileRoot, records } = libraryPaths();
@@ -104,14 +104,6 @@ export function importLibrary() {
   let inserted = 0;
   let filled = 0;
   try {
-  for (const full of walk(fileRoot)) {
-    const ref = path.relative(fileRoot, full).split(path.sep).join("/");
-    if (!ref || ref.includes("..")) continue;
-    const present = db.prepare("SELECT 1 AS present FROM stored_files WHERE storage_ref = ?").get(ref);
-    if (present) continue;
-    saveStoredRef(ref, fs.readFileSync(full));
-    files += 1;
-  }
   if (fs.existsSync(records)) {
     const saved = JSON.parse(fs.readFileSync(records, "utf8"));
     for (let pass = 0; pass < 2; pass += 1) {
@@ -124,6 +116,20 @@ export function importLibrary() {
         } catch {
           // A table this copy does not have is left in the library for the copies that do.
         }
+      }
+    }
+  }
+  if (loadFiles) {
+    for (const full of walk(fileRoot)) {
+      const ref = path.relative(fileRoot, full).split(path.sep).join("/");
+      if (!ref || ref.includes("..")) continue;
+      try {
+        const present = db.prepare("SELECT 1 AS present FROM stored_files WHERE storage_ref = ?").get(ref);
+        if (present) continue;
+        saveStoredRef(ref, fs.readFileSync(full));
+        files += 1;
+      } catch {
+        // One file that cannot be stored does not drop the contracts already read.
       }
     }
   }
