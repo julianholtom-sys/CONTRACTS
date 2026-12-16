@@ -59,7 +59,7 @@ const FILE_LABELS = {
   vat_certificate: "VAT registration certificate",
   paye_scheme_evidence: "HMRC PAYE scheme evidence",
   bank_evidence: "Bank statement",
-  insurance_certificates: "Insurance certificate",
+  insurance_certificates: "Insurance certificates and schedules",
   hmrc_bta_screenshots: "HMRC Business Tax Account screenshots",
   latest_fps: "Latest FPS submission",
   hmrc_supporting: "HMRC supporting evidence",
@@ -93,7 +93,7 @@ const FILE_LABELS = {
 const RECORD_FILES = {
   vat_certificate: ["vat"],
   bank_evidence: ["bank"],
-  insurance_certificates: ["el_certificate", "pl_certificate", "pi_certificate"],
+  insurance_certificates: ["insurance_certificates"],
   sample_payslip: ["payslip"],
 };
 

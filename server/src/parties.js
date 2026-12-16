@@ -40,10 +40,7 @@ export const DD_REQUIREMENTS = {
     ["incorporation", "Certificate of incorporation"],
     ["vat", "VAT registration certificate"],
     ["psc", "Person with significant control notice (PSC01)"],
-    [
-      "insurance",
-      "Insurance certificates (employers' liability, public liability and professional indemnity)",
-    ],
+    ["insurance_certificates", "Insurance certificates and schedules"],
     ["bank", "Bank account evidence in the contractor's own name"],
     ["payslip", "Sample payslip"],
   ],
@@ -61,9 +58,9 @@ export const OFFICE_CHANGE_ITEM = [
 /** Insurance details entered on each company record, with the certificate that evidences each policy. */
 export const INSURANCE_POLICIES = {
   contractor: [
-    ["el", "Employers’ Liability", "el_certificate"],
-    ["pl", "Public Liability", "pl_certificate"],
-    ["pi", "Professional Indemnity", "pi_certificate"],
+    ["el", "Employers’ Liability", "insurance_certificates"],
+    ["pl", "Public Liability", "insurance_certificates"],
+    ["pi", "Professional Indemnity", "insurance_certificates"],
   ],
 };
 
@@ -78,10 +75,7 @@ export const EL_MINIMUM_COVER = 5000000;
 export const PARTY_UPLOADS = {
   contractor: [
     ["vat", "VAT registration certificate"],
-    ["el_certificate", "Employers’ Liability certificate"],
-    ["pl_certificate", "Public Liability certificate"],
-    ["pi_certificate", "Professional Indemnity certificate"],
-    ["pi_schedule", "Professional Indemnity policy schedule and wording"],
+    ["insurance_certificates", "Insurance certificates and schedules"],
     ["bank", "Bank statement for the account paying workers and HMRC"],
     ["payslip", "Illustrative payslip"],
     ["payroll_chain", "Payroll chain map and PAYE/ERN confirmation"],
@@ -90,14 +84,11 @@ export const PARTY_UPLOADS = {
 };
 
 /**
- * The Supplier has no insurance of its own: it is added to the contractor’s
- * Employers’ Liability policy, so on a 4-way the contractor supplies the evidence.
+ * The Supplier has no insurance of its own. It is named in the contractor’s
+ * one insurance file, so a 4-way does not ask for a second upload.
  */
 export const FOUR_WAY_UPLOADS = {
-  contractor: [
-    ["el_supplier_certificate", "Employers’ Liability certificate naming the Supplier"],
-    ["el_supplier_pages", "Employers’ Liability policy pages adding the Supplier"],
-  ],
+  contractor: [],
 };
 
 /** Kept on the contractor or supplier record for signing; not part of the due diligence pack. */
