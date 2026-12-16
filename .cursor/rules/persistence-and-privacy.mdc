@@ -1,0 +1,14 @@
+---
+alwaysApply: true
+---
+
+# Persistence and privacy
+
+- The repo stays private.
+- Postgres via `DATABASE_URL` is the only persistent store.
+- Never write persistent data to disk.
+- Never add a local, SQLite, PGlite, or empty fallback.
+- Never commit signatures, company or compliance data, uploads, import material, or secrets.
+- Never print or log sensitive data or connection strings.
+- Every data route needs staff authentication except the two token links, `/api/sign/:token` and `/api/diligence/:token`, which keep the step 6 protections.
+- Any storage change must pass the step 8 checks before being called done.

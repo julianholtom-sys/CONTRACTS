@@ -1,6 +1,6 @@
 # Attest
 
-Local implementation of the **E-Signature Platform data model** (three-party company / agency / supplier signing) using **Vite + React + Express + SQLite + local disk**. No Google Identity, no GCS, no Cloud SQL.
+Local implementation of the **E-Signature Platform data model** (three-party company / agency / supplier signing) using **Vite + React + Express + Postgres**. No Google Identity, no GCS.
 
 Specification: [`docs/esign-data-model.pdf`](docs/esign-data-model.pdf)
 
@@ -21,7 +21,7 @@ Parent brand: [Union Payroll](https://union-payroll.ltd/) (`#0074FF`, Manrope).
 - Signatures store consent text verbatim + `document_hash` must equal `baked_hash`
 - Append-only `events` table with hash chain verification
 - Local “email outbox” plus real SMTP (Gmail App Password) or Outlook on Windows for from-address codes
-- Completion PDF + certificate artifacts on disk under `server/data/files`
+- Completed contract PDFs are stored in Postgres
 
 ## Run
 
@@ -64,8 +64,8 @@ Uses localhost.run (not Cloudflare quick tunnels). Coding/commits must not resta
 
 | Brief | Local Attest |
 | --- | --- |
-| Cloud SQL (Postgres) | SQLite (`server/data/attest.sqlite`) |
-| GCS | `server/data/files/**` |
+| Cloud SQL (Postgres) | Postgres (`DATABASE_URL`, TLS required) |
+| GCS | File bytes stored in Postgres |
 | Google Identity | Seeded local staff user (no Google auth) |
 | Transactional email + DNS domains | SMTP / Outlook send + verified DNS or mailbox code |
 | Companies House / HMRC APIs | Upload-only evidence path in seed |

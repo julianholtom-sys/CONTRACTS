@@ -7,7 +7,7 @@ Update both when product decisions, architecture, or demo access change, then co
 
 - E-sign for **Union Payroll**. Almost every contract is 3-way (**Contractor**, **Broker**, **Client**). A 4-way adds **Supplier (SPV)**. API keys remain `supplier` / `agency` / `company`, plus `spv`. Sign order is Contractor, Supplier (4-way only), Broker, Client.
 - **Brokers are real** (Union Payroll, E Street Management, and their signatories). A contractor belongs to one broker, and on a 4-way the supplier does too. Neither list is offered to the other broker. Union Payroll’s contractors are **Ravelin Capital Group Limited** (15556240, trading as Ravelin; director Edgars Smigs) and **Milman Services Ltd** (17262522, trading as Milman Services; director Roberts Supruns). E Street Management’s contractors are **Ashworth Projects Inc Ltd** (17065795, trading as Ashworth; director Oksana Matijosiute), **Northfield Inc Limited** (16658191, trading as Northfield Services; director Normunds Stepins) and **Axiom Inc Limited** (16989885, trading as Axiom; director Victor Costiuc). Those are real company records. Every other contractor, supplier and client record, and every contract, is test data, including the live Companies House companies used for testing (MISSIONOPSAI LTD, ARC RISK MODELS LIMITED, DEVI MATA LTD). Never treat those test signatories as real people: don't ask for their signatures or IDs or list them as to-dos.
-- Spec: `docs/esign-data-model.pdf` (Postgres/GCS in the brief → SQLite + local disk here).
+- Spec: `docs/esign-data-model.pdf`. This app stores its records and files in Postgres.
 - The app header says **Contract Builder**. A contract is sent for a broker, and that broker’s cover is what the parties see on the document. Union Payroll (https://union-payroll.ltd/) is one broker. E Street Management (https://es.management/) is another. The header does not use a single broker’s logo. Accent `#0074FF`, Manrope, white-text primary buttons.
 
 ## Model for this repo
@@ -25,7 +25,7 @@ Use the latest **Claude Opus** for product work on this app, with thinking on. U
 ## Stack
 
 - Monorepo: `client/` (Vite React), `server/` (Express).
-- Data: Postgres (`DATABASE_URL`). The app refuses to start when that variable is missing, the connection fails, or the connection is not TLS (`sslmode=require` or stricter). Uploaded files are rows in that database. The app does not read or write `server/library`, `server/data`, or `.pglite`. Those folders are still on disk. The first admin password comes from `ATTEST_ADMIN_PASSWORD` when the stored hash is empty. It is not written to a file.
+- Data: Postgres (`DATABASE_URL`). The app refuses to start when that variable is missing, the connection fails, or the connection is not TLS (`sslmode=require` or stricter). Uploaded files are rows in that database. The first admin password comes from `ATTEST_ADMIN_PASSWORD` when the stored hash is empty. It is not written to a file.
 - Mail: the compliance company SMTP (Google Workspace / Gmail App Password), or Outlook on Windows as a fallback. Brokers do not send. Outbound mail is still logged in `outbound_emails`.
 - Prod-ish local: `npm run build && npm start` (API serves built UI on **8787**). The published app uses the same server. It is not a pages-only folder: the sign-in form needs `/api/auth/login` on that server.
 
