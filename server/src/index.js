@@ -28,7 +28,6 @@ import {
   startSigningInvites,
 } from "./signing.js";
 import { ensureSeed, ensureSigningEvidence } from "./seed.js";
-import { absorbLocalFiles, startFileSync } from "./fileSync.js";
 import { isPublicApi, login, logout, userFromRequest } from "./auth.js";
 import { lookupCompany } from "./companiesHouse.js";
 import { localDay } from "./ddChecks.js";
@@ -97,8 +96,7 @@ import {
   verifyDns,
 } from "./domainVerify.js";
 import { mergeSmtp, smtpConfig, verifySmtp, deliverMail } from "./smtp.js";
-import { applyLibraryCompliance, getComplianceCompany, publicCompliance, saveComplianceCompany } from "./compliance.js";
-import { restoreSavedLibrary } from "./libraryRestore.js";
+import { getComplianceCompany, publicCompliance, saveComplianceCompany } from "./compliance.js";
 import {
   applyAppendixPdfFields,
   applyMasterPdfFields,
@@ -335,8 +333,8 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     service: "attest",
-    storage: "local-disk",
-    db: "sqlite",
+    storage: "postgres",
+    db: "postgres",
     model: "esign-data-model-local",
   });
 });
@@ -455,7 +453,6 @@ app.post("/api/envelopes/:id/dd/checks", (req, res) => {
 });
 
 app.get("/api/compliance", (_req, res) => {
-  applyLibraryCompliance(null);
   res.json(publicCompliance(getComplianceCompany()));
 });
 
@@ -497,7 +494,6 @@ app.post("/api/library", (req, res) => {
 });
 
 app.get("/api/bootstrap", (req, res) => {
-  restoreSavedLibrary();
   const entities = db
     .prepare("SELECT * FROM entities WHERE is_active = 1 ORDER BY display_name")
     .all()
@@ -1064,7 +1060,6 @@ app.get("/api/templates/:id", (req, res) => {
 
 app.get("/api/brokers/:entityId/contracts", (req, res) => {
   try {
-    restoreSavedLibrary();
     res.json(brokerContracts(req.params.entityId));
   } catch (err) {
     res.status(404).json({ error: err.message });
@@ -2169,26 +2164,6 @@ app.use((err, _req, res, _next) => {
 });
 
 export function startServer() {
-  try {
-    const report = absorbLocalFiles();
-    if (report.disk || report.exported || report.inserted || report.filled) {
-      console.log(
-        `Local files reconciled: ${report.disk} from disk, ${report.exported} written out, ${report.inserted} records added, ${report.filled} empty fields filled`
-      );
-    }
-  } catch (err) {
-    console.error("Local file reconcile failed:", err.message);
-  }
-  startFileSync();
-  const libraryTimer = setInterval(() => {
-    import("./fileLibrary.js")
-      .then((library) => {
-        library.importLibrary();
-        library.exportRecords();
-      })
-      .catch((err) => console.error("Library sync failed:", err.message));
-  }, 60 * 1000);
-  libraryTimer.unref();
   app.listen(PORT, () => {
     console.log(`Attest API on http://localhost:${PORT}`);
     console.log(`Public base URL: ${BASE_URL}`);

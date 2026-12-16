@@ -1,17 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { MessageChannel, Worker, receiveMessageOnPort } from "node:worker_threads";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const DATA_DIR = path.resolve(__dirname, "../data");
-
-try {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-} catch {
-  // The published filesystem is read-only. Records live in the database.
-}
 
 const { port1, port2 } = new MessageChannel();
 const shared = new SharedArrayBuffer(4);

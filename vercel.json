@@ -3,7 +3,7 @@
   "framework": "express",
   "functions": {
     "server.mjs": {
-      "includeFiles": "{client/dist/**,server/src/**,server/library/**}"
+      "includeFiles": "{client/dist/**,server/src/**}"
     }
   }
 }
