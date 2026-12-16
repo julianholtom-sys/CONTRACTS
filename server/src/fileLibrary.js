@@ -1,12 +1,23 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR, db } from "./db.js";
+import { keepSavedCompliance } from "./compliance.js";
 import { mergeRows } from "./fileSync.js";
 import { readBytes, saveStoredRef } from "./storage.js";
 
-const LIBRARY = path.resolve(DATA_DIR, "../library");
-const FILE_ROOT = path.join(LIBRARY, "files");
-const RECORDS = path.join(LIBRARY, "records.json");
+export function libraryDir() {
+  const candidates = [
+    path.resolve(DATA_DIR, "../library"),
+    path.resolve(process.cwd(), "server/library"),
+    path.resolve(process.cwd(), "library"),
+  ];
+  return candidates.find((dir) => fs.existsSync(path.join(dir, "records.json"))) || candidates[0];
+}
+
+function libraryPaths() {
+  const root = libraryDir();
+  return { root, files: path.join(root, "files"), records: path.join(root, "records.json") };
+}
 const SKIP = new Set([
   "schema_migrations",
   "sessions",
@@ -64,25 +75,51 @@ function walk(dir) {
   return out;
 }
 
+export function readLibraryRows(table) {
+  const { records } = libraryPaths();
+  if (!fs.existsSync(records)) return [];
+  try {
+    const payload = JSON.parse(fs.readFileSync(records, "utf8"));
+    const rows = payload.tables?.[table];
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
+}
+
+function blank(value) {
+  return value == null || value === "";
+}
+
+function keepFilled(existing, next) {
+  const out = { ...next };
+  if (!existing) return out;
+  for (const [key, value] of Object.entries(existing)) {
+    if (blank(out[key]) && !blank(value)) out[key] = value;
+  }
+  return out;
+}
+
 export function importLibrary() {
   if (importing) return { files: 0, inserted: 0, filled: 0 };
   importing = true;
+  const { files: fileRoot, records } = libraryPaths();
   let files = 0;
   let inserted = 0;
   let filled = 0;
   try {
-  for (const full of walk(FILE_ROOT)) {
-    const ref = path.relative(FILE_ROOT, full).split(path.sep).join("/");
+  for (const full of walk(fileRoot)) {
+    const ref = path.relative(fileRoot, full).split(path.sep).join("/");
     if (!ref || ref.includes("..")) continue;
     const present = db.prepare("SELECT 1 AS present FROM stored_files WHERE storage_ref = ?").get(ref);
     if (present) continue;
     saveStoredRef(ref, fs.readFileSync(full));
     files += 1;
   }
-  if (fs.existsSync(RECORDS)) {
-    const records = JSON.parse(fs.readFileSync(RECORDS, "utf8"));
+  if (fs.existsSync(records)) {
+    const saved = JSON.parse(fs.readFileSync(records, "utf8"));
     for (let pass = 0; pass < 2; pass += 1) {
-      for (const [table, rows] of Object.entries(records.tables || {})) {
+      for (const [table, rows] of Object.entries(saved.tables || {})) {
         if (!Array.isArray(rows)) continue;
         try {
           const result = mergeRows(table, rows);
@@ -105,33 +142,42 @@ export function importLibrary() {
 
 export function exportRecords() {
   if (importing) return { changed: false };
+  const { root, records } = libraryPaths();
   const exported = {};
   for (const table of tables()) {
     const cols = columns(table).filter((col) => col.type !== "bytea");
     const hidden = new Set(SECRET[table] || []);
     const names = cols.map((col) => quote(col.name)).join(", ");
+    const prior = new Map(
+      readLibraryRows(table)
+        .filter((row) => row && row.id != null)
+        .map((row) => [String(row.id), row])
+    );
     exported[table] = db.prepare(`SELECT ${names} FROM ${quote(table)}`).all().map((row) => {
       const copy = { ...row };
       for (const key of hidden) delete copy[key];
-      return copy;
+      const saved = prior.get(String(copy.id));
+      const kept = keepFilled(saved, copy);
+      return table === "compliance_company" ? keepSavedCompliance(saved, kept) : kept;
     });
   }
   const payload = JSON.stringify({ tables: exported }, null, 2);
-  const current = fs.existsSync(RECORDS) ? fs.readFileSync(RECORDS, "utf8") : "";
+  const current = fs.existsSync(records) ? fs.readFileSync(records, "utf8") : "";
   if (current === payload) return { changed: false };
-  fs.mkdirSync(LIBRARY, { recursive: true });
-  fs.writeFileSync(RECORDS, payload);
+  fs.mkdirSync(root, { recursive: true });
+  fs.writeFileSync(records, payload);
   return { changed: true };
 }
 
 export function exportLibrary() {
-  fs.mkdirSync(FILE_ROOT, { recursive: true });
+  const { files: fileRoot } = libraryPaths();
+  fs.mkdirSync(fileRoot, { recursive: true });
   let files = 0;
   const rows = db.prepare("SELECT storage_ref FROM stored_files").all();
   for (const row of rows) {
     const ref = String(row.storage_ref || "").replace(/\\/g, "/");
     if (!ref || ref.includes("..") || ref === "initial-admin.txt") continue;
-    const dest = path.join(FILE_ROOT, ...ref.split("/"));
+    const dest = path.join(fileRoot, ...ref.split("/"));
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, readBytes(ref));
     files += 1;
