@@ -18,6 +18,14 @@ export function databaseUrl() {
   return url;
 }
 
+export function maskedDatabaseHost() {
+  const tail = databaseUrl().split("@").pop() || "";
+  const host = tail.split("/")[0].split("?")[0].split(":")[0];
+  const [first, ...rest] = host.split(".");
+  const visible = first.length <= 4 ? "****" : `${first.slice(0, 2)}***${first.slice(-2)}`;
+  return [visible, ...rest].filter(Boolean).join(".");
+}
+
 export function redactDatabaseUrl(message) {
   const secrets = [process.env.DATABASE_URL, process.env.DATABASE_URL_UNPOOLED]
     .map((value) => String(value || "").trim())

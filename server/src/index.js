@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { db, newId, now, sha256, parseJson } from "./db.js";
+import { maskedDatabaseHost, redactDatabaseUrl } from "./databaseUrl.js";
 import { appendEvent } from "./events.js";
 import {
   bakeEnvelope,
@@ -229,13 +230,54 @@ function fileNameFromRef(ref) {
   return parts[parts.length - 1] || "document.pdf";
 }
 
+function storedMime(storageRef, fallback = "application/octet-stream") {
+  const ref = String(storageRef || "").replace(/\\/g, "/").replace(/^local:\/\//, "").replace(/^\/+/, "");
+  const row = db.prepare("SELECT mime_type FROM stored_files WHERE storage_ref = ?").get(ref);
+  return row?.mime_type || fallback;
+}
+
+function sendStoredBytes(res, bytes, { contentType = "application/octet-stream", filename = "file" } = {}) {
+  const type = contentType || "application/octet-stream";
+  const name = String(filename || "file").replace(/["\r\n]/g, "");
+  const attachment = type === "image/svg+xml" || name.toLowerCase().endsWith(".svg");
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Security-Policy", "sandbox");
+  res.setHeader("Content-Type", type);
+  res.setHeader("Content-Disposition", `${attachment ? "attachment" : "inline"}; filename="${name}"`);
+  res.send(bytes);
+}
+
 function sendStoredPdf(res, storageRef, filename) {
   const ref = String(storageRef || "").replace(/^local:\/\//, "");
-  const bytes = readBytes(ref);
-  res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `inline; filename="${filename || fileNameFromRef(ref)}"`);
-  res.setHeader("Cache-Control", "no-store");
-  res.send(bytes);
+  sendStoredBytes(res, readBytes(ref), {
+    contentType: "application/pdf",
+    filename: filename || fileNameFromRef(ref),
+  });
+}
+
+const DATA_COUNTS = [
+  "users",
+  "entities",
+  "compliance_company",
+  "templates",
+  "directory_parties",
+  "party_files",
+  "documents",
+  "envelopes",
+  "stored_files",
+  "pack_templates",
+  "library_templates",
+  "entity_assets",
+];
+
+function dataCounts() {
+  const counts = {};
+  for (const name of DATA_COUNTS) {
+    const row = db.prepare(`SELECT count(*)::int AS n FROM ${name}`).get();
+    counts[name] = Number(row?.n || 0);
+  }
+  return counts;
 }
 
 function serializeEntity(row) {
@@ -330,13 +372,11 @@ function getEnvelopeBundle(id) {
 }
 
 app.get("/api/health", (_req, res) => {
-  res.json({
-    ok: true,
-    service: "attest",
-    storage: "postgres",
-    db: "postgres",
-    model: "esign-data-model-local",
-  });
+  res.json({ ok: true });
+});
+
+app.get("/api/health/data", (_req, res) => {
+  res.json({ host: maskedDatabaseHost(), counts: dataCounts() });
 });
 
 app.get("/api/directory", (req, res) => {
@@ -419,8 +459,10 @@ app.delete("/api/parties/:id/files/:fileId", (req, res) => {
 app.get("/api/parties/:id/files/:fileId", (req, res) => {
   const file = readPartyFile(req.params.id, req.params.fileId);
   if (!file) return res.status(404).json({ error: "File not found" });
-  res.setHeader("Content-Type", file.mime || "application/octet-stream");
-  res.send(readBytes(file.storage_ref));
+  sendStoredBytes(res, readBytes(file.storage_ref), {
+    contentType: storedMime(file.storage_ref),
+    filename: "file",
+  });
 });
 
 app.put("/api/parties/:id/signature", (req, res) => {
@@ -435,9 +477,7 @@ app.put("/api/parties/:id/signature", (req, res) => {
 app.get("/api/parties/:id/signature", (req, res) => {
   const bytes = readPartySignature(req.params.id);
   if (!bytes) return res.status(404).json({ error: "No signature saved" });
-  res.setHeader("Content-Type", "image/png");
-  res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
-  res.send(bytes);
+  sendStoredBytes(res, bytes, { contentType: "image/png", filename: "signature.png" });
 });
 
 app.post("/api/envelopes/:id/dd/checks", (req, res) => {
@@ -914,9 +954,10 @@ app.get("/api/entities/:id/assets/:assetId/file", (req, res) => {
     .get(req.params.assetId, req.params.id);
   if (!asset) return res.status(404).json({ error: "Not found" });
   const bytes = readBytes(asset.storage_ref);
-  res.setHeader("Content-Type", asset.mime || "application/octet-stream");
-  res.setHeader("Content-Disposition", `inline; filename="${asset.name || "signature"}"`);
-  res.send(bytes);
+  sendStoredBytes(res, bytes, {
+    contentType: storedMime(asset.storage_ref),
+    filename: asset.name || "file",
+  });
 });
 
 app.get("/api/templates", (_req, res) => {
@@ -1178,9 +1219,10 @@ app.delete("/api/envelopes/:id/pack/files/:fileId", (req, res) => {
 app.get("/api/envelopes/:id/pack/files/:fileId", (req, res) => {
   const file = readWordPackFile(req.params.id, req.params.fileId);
   if (!file) return res.status(404).json({ error: "File not found" });
-  res.setHeader("Content-Type", file.mime || "application/octet-stream");
-  res.setHeader("Content-Disposition", `inline; filename="${String(file.original_name || "file").replace(/"/g, "")}"`);
-  res.send(readBytes(file.storage_ref));
+  sendStoredBytes(res, readBytes(file.storage_ref), {
+    contentType: storedMime(file.storage_ref),
+    filename: file.original_name || "file",
+  });
 });
 
 app.post("/api/brokers/:entityId/schedules", upload.single("file"), async (req, res) => {
@@ -1596,9 +1638,10 @@ app.get("/api/envelopes/:id/documents/:kind", (req, res) => {
     )
     .get(req.params.id, req.params.kind);
   if (!doc) return res.status(404).json({ error: "Document not found" });
-  res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `inline; filename="${req.params.kind}.pdf"`);
-  res.send(readBytes(doc.storage_ref));
+  sendStoredBytes(res, readBytes(doc.storage_ref), {
+    contentType: "application/pdf",
+    filename: `${req.params.kind}.pdf`,
+  });
 });
 
 function clientSigningSession(token, rawToken) {
@@ -1645,9 +1688,7 @@ function clientSigningSession(token, rawToken) {
 }
 
 function sendPdf(res, bytes, filename) {
-  res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `inline; filename="${filename}"`);
-  res.send(bytes);
+  sendStoredBytes(res, bytes, { contentType: "application/pdf", filename });
 }
 
 // Signing room (tokenized). The client sees the contract they sign and the documents they add.
@@ -1974,9 +2015,7 @@ app.post("/api/envelopes/:id/dd/sign-link", (req, res) => {
 app.get("/api/envelopes/:id/due-diligence", (req, res) => {
   const bytes = readDueDiligence(req.params.id);
   if (!bytes) return res.status(404).json({ error: "Due diligence pack has not been compiled" });
-  res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", 'inline; filename="due-diligence.pdf"');
-  res.send(bytes);
+  sendStoredBytes(res, bytes, { contentType: "application/pdf", filename: "due-diligence.pdf" });
 });
 
 function requireDiligenceToken(req, res) {
@@ -2088,9 +2127,7 @@ app.get("/api/diligence/:token/pack", (req, res) => {
     }
     const bytes = readDueDiligence(token.envelope_id);
     if (!bytes) return res.status(404).json({ error: "The due diligence pack is not ready yet" });
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", 'inline; filename="due-diligence.pdf"');
-    res.send(bytes);
+    sendStoredBytes(res, bytes, { contentType: "application/pdf", filename: "due-diligence.pdf" });
   } catch (err) {
     res.status(400).json({ error: err.message || "Could not open the pack" });
   }
@@ -2159,11 +2196,13 @@ app.use((req, res, next) => {
 });
 
 app.use((err, _req, res, _next) => {
-  console.error(err);
-  res.status(400).json({ error: err.message || "Request failed" });
+  console.error(redactDatabaseUrl(err?.message || "Request failed"));
+  res.status(400).json({ error: "Request failed" });
 });
 
 export function startServer() {
+  const empty = Object.entries(dataCounts()).filter(([, count]) => count === 0).map(([name]) => name);
+  if (empty.length) console.error(`Startup warning: these record counts are zero: ${empty.join(", ")}`);
   app.listen(PORT, () => {
     console.log(`Attest API on http://localhost:${PORT}`);
     console.log(`Public base URL: ${BASE_URL}`);

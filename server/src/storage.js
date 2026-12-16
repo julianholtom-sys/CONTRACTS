@@ -1,5 +1,5 @@
 import { db, now } from "./db.js";
-import { describeStoredFile } from "./storedFile.js";
+import { describeStoredFile, storedFileConflict } from "./storedFile.js";
 
 const KINDS = new Set([
   "snapshots",
@@ -28,6 +28,7 @@ export function writeBytes(kind, fileName, bytes) {
   const safe = String(fileName || "").replace(/[^\w.\-]+/g, "_");
   const storageRef = `${kind}/${safe}`;
   const stored = describeStoredFile(asBuffer(bytes), safe);
+  if (storedFileConflict(stored.bytes, safe)) throw new Error("The file contents do not match its extension");
   db.prepare(
     `INSERT INTO stored_files (storage_ref, bytes, created_at, mime_type, byte_size, sha256)
      VALUES (?, ?, ?, ?, ?, ?)
@@ -55,6 +56,7 @@ export function saveStoredRef(storageRef, bytes) {
   const ref = storageRefOf(storageRef);
   if (!ref || ref.includes("..")) throw new Error("Invalid storage ref");
   const stored = describeStoredFile(asBuffer(bytes), ref);
+  if (storedFileConflict(stored.bytes, ref)) throw new Error("The file contents do not match its extension");
   const existing = db.prepare("SELECT 1 AS present FROM stored_files WHERE storage_ref = ?").get(ref);
   if (!existing) {
     db.prepare(

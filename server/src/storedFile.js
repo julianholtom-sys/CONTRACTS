@@ -44,9 +44,33 @@ function mimeFromMagic(body) {
     return "image/webp";
   }
   if (body.length >= 4 && body.subarray(0, 4).toString("hex") === "504b0304") return "application/zip";
+  if (body.length >= 8 && body.subarray(0, 8).toString("hex") === "d0cf11e0a1b11ae1") return "application/msword";
   const head = body.subarray(0, Math.min(body.length, 1024));
+  const text = head.toString("utf8").toLowerCase();
+  if (text.includes("<!doctype html") || text.includes("<html")) return "text/html";
+  if (text.includes("<script")) return "application/javascript";
   if (head.includes(Buffer.from("<svg")) || head.includes(Buffer.from("<SVG"))) return "image/svg+xml";
   return "";
+}
+
+const COMPATIBLE_MAGIC = {
+  "application/pdf": ["application/pdf"],
+  "image/png": ["image/png"],
+  "image/jpeg": ["image/jpeg"],
+  "image/gif": ["image/gif"],
+  "image/webp": ["image/webp"],
+  "image/svg+xml": ["image/svg+xml"],
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ["application/zip"],
+  "application/msword": ["application/msword"],
+};
+
+export function storedFileConflict(bytes, fileName = "") {
+  const body = asBuffer(bytes);
+  const expected = MIME_BY_EXTENSION[extensionOf(fileName)] || "";
+  if (!expected) return false;
+  const detected = mimeFromMagic(body);
+  if (expected === "text/plain") return detected === "text/html" || detected === "application/javascript";
+  return !(COMPATIBLE_MAGIC[expected] || [expected]).includes(detected);
 }
 
 export function describeStoredFile(bytes, fileName = "") {
