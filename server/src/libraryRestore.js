@@ -1,0 +1,184 @@
+import fs from "node:fs";
+import path from "node:path";
+import { db } from "./db.js";
+import { mergeRows } from "./fileSync.js";
+import { importLibrary, readLibraryRows } from "./fileLibrary.js";
+import { findLibraryDir } from "./libraryPath.js";
+import { saveStoredRef } from "./storage.js";
+
+const DOCUMENT_TABLES = ["templates", "pack_templates", "appendices", "document_covers", "entity_assets"];
+const TEMPLATE_CHILDREN = ["template_roles", "template_fields", "template_versions"];
+
+let restored = false;
+
+function storageRef(value) {
+  return String(value || "")
+    .replace(/^local:\/\//, "")
+    .replace(/\\/g, "/")
+    .replace(/^\/+/, "");
+}
+
+function ensureStored(value) {
+  const ref = storageRef(value);
+  if (!ref || ref.includes("..")) return "";
+  const present = db.prepare("SELECT 1 AS present FROM stored_files WHERE storage_ref = ?").get(ref);
+  if (present) return ref;
+  const root = path.join(findLibraryDir(), "files");
+  const full = path.resolve(root, ...ref.split("/"));
+  if (!full.startsWith(root) || !fs.existsSync(full)) return ref;
+  saveStoredRef(ref, fs.readFileSync(full));
+  return ref;
+}
+
+function moveEntity(fromId, toId) {
+  const tables = db
+    .prepare(
+      `SELECT table_name AS name
+       FROM information_schema.columns
+       WHERE table_schema = 'public' AND column_name = 'entity_id'`
+    )
+    .all();
+  for (const { name } of tables) {
+    if (!/^[a-z][a-z0-9_]*$/.test(name) || name === "entities") continue;
+    try {
+      db.prepare(`UPDATE "${name}" SET entity_id = ? WHERE entity_id = ?`).run(toId, fromId);
+    } catch {
+      if (name === "user_entity_access") {
+        db.prepare(`DELETE FROM "${name}" WHERE entity_id = ?`).run(fromId);
+      }
+    }
+  }
+  db.prepare("UPDATE entities SET is_active = 0 WHERE id = ?").run(fromId);
+}
+
+/** One broker per slug, using the id the saved contracts were filed under when that row exists. */
+function brokerIds() {
+  const map = new Map();
+  for (const saved of readLibraryRows("entities")) {
+    if (!saved?.id || !saved.slug) continue;
+    const twins = db.prepare("SELECT id FROM entities WHERE slug = ?").all(saved.slug);
+    if (!twins.length) continue;
+    const canonical = twins.find((row) => row.id === saved.id) || twins[0];
+    db.prepare("UPDATE entities SET is_active = 1 WHERE id = ?").run(canonical.id);
+    for (const twin of twins) {
+      if (twin.id !== canonical.id) moveEntity(twin.id, canonical.id);
+    }
+    map.set(saved.id, canonical.id);
+  }
+  return map;
+}
+
+function withBroker(rows, ids) {
+  return rows.map((row) => {
+    if (!row || !row.entity_id || !ids.has(row.entity_id)) return row;
+    return { ...row, entity_id: ids.get(row.entity_id) };
+  });
+}
+
+function preferSavedContract(entityId, contractType) {
+  const rows = db
+    .prepare(
+      `SELECT id, docx_ref FROM templates
+       WHERE entity_id = ? AND contract_type = ? AND is_active = 1 AND is_master = 1`
+    )
+    .all(entityId, contractType);
+  const saved = rows.find((row) => row.docx_ref);
+  if (!saved) return;
+  for (const row of rows) {
+    if (row.id !== saved.id) {
+      db.prepare("UPDATE templates SET is_active = 0, is_master = 0 WHERE id = ?").run(row.id);
+    }
+  }
+}
+
+function preferSavedPack(entityId, contractType) {
+  const rows = db
+    .prepare(
+      `SELECT id, docx_ref FROM pack_templates
+       WHERE entity_id = ? AND contract_type = ? AND is_active = 1
+       ORDER BY created_at DESC`
+    )
+    .all(entityId, contractType);
+  const saved = rows.find((row) => ensureStored(row.docx_ref));
+  if (!saved || rows.length < 2) return;
+  for (const row of rows) {
+    if (row.id !== saved.id) db.prepare("UPDATE pack_templates SET is_active = 0 WHERE id = ?").run(row.id);
+  }
+}
+
+/**
+ * Put the contracts, packs and other files saved in server/library onto the brokers
+ * this database actually has. A broker created with a new id still receives the files
+ * saved against that broker's name.
+ */
+export function restoreSavedLibrary() {
+  if (restored) return { restored: true };
+  if (!fs.existsSync(path.join(findLibraryDir(), "records.json"))) return { restored: false };
+  importLibrary();
+  const ids = brokerIds();
+  for (const table of DOCUMENT_TABLES) {
+    try {
+      mergeRows(table, withBroker(readLibraryRows(table), ids));
+    } catch {
+      // A table this copy does not have is left in the library.
+    }
+  }
+  for (const table of TEMPLATE_CHILDREN) {
+    try {
+      mergeRows(table, readLibraryRows(table));
+    } catch {
+      // Signature fields are filled when the template row exists.
+    }
+  }
+  for (const row of readLibraryRows("templates")) {
+    if (!row?.id) continue;
+    const docx = ensureStored(row.docx_ref);
+    const source = ensureStored(row.source_url);
+    const entityId = ids.get(row.entity_id) || row.entity_id;
+    if (entityId && row.contract_type && docx) {
+      const onBroker = db
+        .prepare(
+          `SELECT id FROM templates
+           WHERE entity_id = ? AND contract_type = ? AND is_active = 1 AND is_master = 1
+             AND docx_ref IS NOT NULL AND trim(docx_ref) != ''
+           LIMIT 1`
+        )
+        .get(entityId, row.contract_type);
+      const saved = db.prepare("SELECT id, entity_id FROM templates WHERE id = ?").get(row.id);
+      if (!onBroker && saved && saved.entity_id !== entityId) {
+        db.prepare("UPDATE templates SET entity_id = ?, is_active = 1, is_master = 1 WHERE id = ?").run(entityId, row.id);
+      }
+    }
+    const current = db.prepare("SELECT source_url, docx_ref FROM templates WHERE id = ?").get(row.id);
+    if (current && docx && !String(current.docx_ref || "").trim()) {
+      db.prepare("UPDATE templates SET docx_ref = ? WHERE id = ?").run(docx, row.id);
+    }
+    if (current && source && (!String(current.source_url || "").trim() || String(current.source_url).includes("\\"))) {
+      db.prepare("UPDATE templates SET source_url = ? WHERE id = ?").run(`local://${source}`, row.id);
+    }
+    if (entityId && row.contract_type) preferSavedContract(entityId, row.contract_type);
+  }
+  for (const row of readLibraryRows("pack_templates")) {
+    if (!row?.id) continue;
+    ensureStored(row.docx_ref);
+    ensureStored(row.preview_ref);
+    const entityId = ids.get(row.entity_id) || row.entity_id;
+    if (entityId && row.contract_type && row.docx_ref) {
+      const onBroker = db
+        .prepare(
+          `SELECT id FROM pack_templates
+           WHERE entity_id = ? AND contract_type = ? AND is_active = 1
+             AND docx_ref IS NOT NULL AND trim(docx_ref) != ''
+           LIMIT 1`
+        )
+        .get(entityId, row.contract_type);
+      const saved = db.prepare("SELECT id, entity_id FROM pack_templates WHERE id = ?").get(row.id);
+      if (!onBroker && saved && saved.entity_id !== entityId) {
+        db.prepare("UPDATE pack_templates SET entity_id = ?, is_active = 1 WHERE id = ?").run(entityId, row.id);
+      }
+    }
+    if (entityId && row.contract_type) preferSavedPack(entityId, row.contract_type);
+  }
+  restored = true;
+  return { restored: true };
+}

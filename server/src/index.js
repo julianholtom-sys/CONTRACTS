@@ -98,6 +98,7 @@ import {
 } from "./domainVerify.js";
 import { mergeSmtp, smtpConfig, verifySmtp, deliverMail } from "./smtp.js";
 import { applyLibraryCompliance, getComplianceCompany, publicCompliance, saveComplianceCompany } from "./compliance.js";
+import { restoreSavedLibrary } from "./libraryRestore.js";
 import {
   applyAppendixPdfFields,
   applyMasterPdfFields,
@@ -496,6 +497,7 @@ app.post("/api/library", (req, res) => {
 });
 
 app.get("/api/bootstrap", (req, res) => {
+  restoreSavedLibrary();
   const entities = db
     .prepare("SELECT * FROM entities WHERE is_active = 1 ORDER BY display_name")
     .all()
@@ -1062,6 +1064,7 @@ app.get("/api/templates/:id", (req, res) => {
 
 app.get("/api/brokers/:entityId/contracts", (req, res) => {
   try {
+    restoreSavedLibrary();
     res.json(brokerContracts(req.params.entityId));
   } catch (err) {
     res.status(404).json({ error: err.message });

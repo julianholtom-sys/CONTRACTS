@@ -1,9 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR, db, now, sha256 } from "./db.js";
+import { findLibraryDir } from "./libraryPath.js";
 
 const ROOT = path.join(DATA_DIR, "files");
-const LIBRARY_FILES = path.resolve(DATA_DIR, "../library/files");
+
+function libraryFilesDir() {
+  return path.join(findLibraryDir(), "files");
+}
 
 const DIRS = {
   snapshots: path.join(ROOT, "snapshots"),
@@ -43,8 +47,9 @@ function mirrorLibrary(storageRef, body, replace) {
   const ref = String(storageRef || "").replace(/\\/g, "/").replace(/^\/+/, "");
   if (!ref || ref.includes("..")) return;
   try {
-    const dest = path.resolve(LIBRARY_FILES, ...ref.split("/"));
-    if (!dest.startsWith(LIBRARY_FILES)) return;
+    const root = libraryFilesDir();
+    const dest = path.resolve(root, ...ref.split("/"));
+    if (!dest.startsWith(root)) return;
     if (!replace && fs.existsSync(dest)) return;
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, body);
@@ -111,10 +116,18 @@ export function saveStoredRef(storageRef, bytes) {
 }
 
 export function readBytes(storageRef) {
-  const row = db.prepare("SELECT bytes FROM stored_files WHERE storage_ref = ?").get(storageRef);
+  const ref = String(storageRef || "").replace(/\\/g, "/").replace(/^local:\/\//, "").replace(/^\/+/, "");
+  const row = db.prepare("SELECT bytes FROM stored_files WHERE storage_ref = ?").get(ref);
   const stored = asBuffer(row?.bytes);
   if (stored) return stored;
-  return fs.readFileSync(absolutePath(storageRef));
+  try {
+    return fs.readFileSync(absolutePath(ref));
+  } catch {
+    const root = libraryFilesDir();
+    const bundled = path.resolve(root, ...ref.split("/"));
+    if (!bundled.startsWith(root)) throw new Error("Invalid storage ref");
+    return fs.readFileSync(bundled);
+  }
 }
 
 export function exists(storageRef) {
@@ -137,8 +150,9 @@ export function removeBytes(storageRef) {
   }
   try {
     const ref = String(storageRef).replace(/\\/g, "/");
-    const dest = path.resolve(LIBRARY_FILES, ...ref.split("/"));
-    if (dest.startsWith(LIBRARY_FILES)) fs.unlinkSync(dest);
+    const root = libraryFilesDir();
+    const dest = path.resolve(root, ...ref.split("/"));
+    if (dest.startsWith(root)) fs.unlinkSync(dest);
   } catch {
     // The library copy may already be gone.
   }
