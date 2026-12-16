@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import multer from "multer";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { db, newId, now, sha256, parseJson } from "./db.js";
@@ -2134,14 +2135,29 @@ app.post("/api/envelopes/:id/parties/:partyId/link", async (req, res) => {
   }
 });
 
+function clientBuildDir() {
+  const candidates = [
+    path.resolve(__dirname, "../../client/dist"),
+    path.resolve(process.cwd(), "client/dist"),
+  ];
+  return (
+    candidates.find((dir) => fs.existsSync(path.join(dir, "index.html"))) || candidates[0]
+  );
+}
+
 if (isProd) {
-  const clientDist = path.resolve(__dirname, "../../client/dist");
+  const clientDist = clientBuildDir();
   app.use(express.static(clientDist));
   app.get("*", (req, res, next) => {
     if (String(req.path || "").toLowerCase().startsWith("/api")) return next();
     res.sendFile(path.join(clientDist, "index.html"));
   });
 }
+
+app.use((req, res, next) => {
+  if (!String(req.path || "").toLowerCase().startsWith("/api")) return next();
+  res.status(404).json({ error: `No such request (${req.method} ${req.path})` });
+});
 
 app.use((err, _req, res, _next) => {
   console.error(err);
@@ -2175,4 +2191,5 @@ export function startServer() {
   });
 }
 
+export default app;
 export { app };
