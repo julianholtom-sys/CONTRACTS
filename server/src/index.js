@@ -208,6 +208,49 @@ function clientMeta(req) {
   };
 }
 
+const TOKEN_WINDOW_MS = 60 * 1000;
+const TOKEN_LIMIT = 8;
+const tokenBuckets = new Map();
+
+function rateLimited(key) {
+  const nowMs = Date.now();
+  const recent = (tokenBuckets.get(key) || []).filter((time) => nowMs - time < TOKEN_WINDOW_MS);
+  recent.push(nowMs);
+  tokenBuckets.set(key, recent);
+  if (tokenBuckets.size > 2000) {
+    for (const [name, times] of tokenBuckets) {
+      if (!times.some((time) => nowMs - time < TOKEN_WINDOW_MS)) tokenBuckets.delete(name);
+    }
+  }
+  return recent.length > TOKEN_LIMIT;
+}
+
+function guardTokenLink(req, res, next) {
+  const pathName = req.path || "";
+  if (!pathName.startsWith("/api/sign/") && !pathName.startsWith("/api/diligence/")) return next();
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Security-Policy", "sandbox");
+  const raw = decodeURIComponent(pathName.split("/")[3] || "");
+  const address = req.socket?.remoteAddress || "local";
+  if (rateLimited(`ip:${address}`) || rateLimited(`token:${sha256(raw)}`)) {
+    return res.status(429).json({ error: "Request rejected" });
+  }
+  next();
+}
+
+app.use(guardTokenLink);
+
+function recordTokenAccess(token) {
+  appendEvent({
+    envelopeId: token.envelope_id,
+    partyId: token.party_id,
+    actor: "party",
+    eventType: "link_opened",
+    metadata: {},
+  });
+}
+
 function brokerDiligenceUrl(envelopeId, baseUrl) {
   const broker = db
     .prepare(
@@ -236,9 +279,31 @@ function storedMime(storageRef, fallback = "application/octet-stream") {
   return row?.mime_type || fallback;
 }
 
+const MIME_EXTENSION = {
+  "application/pdf": ".pdf",
+  "image/png": ".png",
+  "image/jpeg": ".jpg",
+  "image/gif": ".gif",
+  "image/webp": ".webp",
+  "image/svg+xml": ".svg",
+  "application/msword": ".doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+  "text/plain": ".txt",
+  "application/zip": ".zip",
+};
+
+function dispositionFilename(filename, contentType) {
+  const ext = MIME_EXTENSION[String(contentType || "").toLowerCase()] || "";
+  const cleaned = String(filename || "file").replace(/["\r\n]/g, "").trim() || "file";
+  if (!ext || cleaned.toLowerCase().endsWith(ext)) return cleaned;
+  const dot = cleaned.lastIndexOf(".");
+  const stem = dot > 0 ? cleaned.slice(0, dot) : cleaned;
+  return `${stem || "file"}${ext}`;
+}
+
 function sendStoredBytes(res, bytes, { contentType = "application/octet-stream", filename = "file" } = {}) {
   const type = contentType || "application/octet-stream";
-  const name = String(filename || "file").replace(/["\r\n]/g, "");
+  const name = dispositionFilename(filename, type);
   const attachment = type === "image/svg+xml" || name.toLowerCase().endsWith(".svg");
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -1695,8 +1760,9 @@ function sendPdf(res, bytes, filename) {
 app.get("/api/sign/:token", (req, res) => {
   const token = resolveToken(req.params.token);
   if (!token) return res.status(401).json({ error: "Invalid or expired token" });
-  const { ip, userAgent } = clientMeta(req);
+  const { userAgent } = clientMeta(req);
   const party = db.prepare("SELECT status FROM envelope_parties WHERE id = ?").get(token.party_id);
+  recordTokenAccess(token);
 
   if (party.status === "notified") {
     db.prepare("UPDATE envelope_parties SET status = 'viewed' WHERE id = ?").run(token.party_id);
@@ -1705,7 +1771,6 @@ app.get("/api/sign/:token", (req, res) => {
       partyId: token.party_id,
       actor: "party",
       eventType: "document_viewed",
-      ip,
       userAgent,
     });
   }
@@ -1722,7 +1787,26 @@ app.get("/api/sign/:token/document", (req, res) => {
     )
     .get(token.envelope_id);
   if (!doc) return res.status(404).json({ error: "The contract is not ready yet" });
-  sendPdf(res, readBytes(doc.storage_ref), "contract.pdf");
+  recordTokenAccess(token);
+  const type = storedMime(doc.storage_ref, "application/pdf");
+  sendStoredBytes(res, readBytes(doc.storage_ref), { contentType: type, filename: "contract" });
+});
+
+app.get("/api/sign/:token/files/:fileId", (req, res) => {
+  const token = resolveToken(req.params.token);
+  if (!token) return res.status(401).json({ error: "Invalid or expired token" });
+  const file = db
+    .prepare(
+      `SELECT * FROM evidence_files
+       WHERE id = ? AND party_id = ? AND envelope_id = ? AND deleted_at IS NULL`
+    )
+    .get(req.params.fileId, token.party_id, token.envelope_id);
+  if (!file) return res.status(403).json({ error: "Request rejected" });
+  recordTokenAccess(token);
+  sendStoredBytes(res, readBytes(file.storage_ref), {
+    contentType: storedMime(file.storage_ref, file.mime || "application/octet-stream"),
+    filename: file.original_name || "file",
+  });
 });
 
 app.post("/api/sign/:token/fields", (req, res) => {
@@ -1735,21 +1819,20 @@ app.post("/api/sign/:token/fields", (req, res) => {
     if (field.role_id !== token.role_id) {
       return res.status(403).json({ error: "Field not owned by this role" });
     }
-    const { ip } = clientMeta(req);
     const valueHash = sha256(String(value ?? ""));
     const existing = db
       .prepare("SELECT id FROM field_values WHERE envelope_id = ? AND field_id = ?")
       .get(token.envelope_id, fieldId);
     if (existing) {
       db.prepare(
-        `UPDATE field_values SET value = ?, value_hash = ?, captured_at = ?, captured_ip = ?, party_id = ?
+        `UPDATE field_values SET value = ?, value_hash = ?, captured_at = ?, captured_ip = NULL, party_id = ?
          WHERE id = ?`
-      ).run(String(value ?? ""), valueHash, now(), ip, token.party_id, existing.id);
+      ).run(String(value ?? ""), valueHash, now(), token.party_id, existing.id);
     } else {
       db.prepare(
         `INSERT INTO field_values (
           id, envelope_id, field_id, party_id, value, value_hash, captured_at, captured_ip
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`
       ).run(
         newId(),
         token.envelope_id,
@@ -1757,8 +1840,7 @@ app.post("/api/sign/:token/fields", (req, res) => {
         token.party_id,
         String(value ?? ""),
         valueHash,
-        now(),
-        ip
+        now()
       );
     }
     appendEvent({
@@ -1767,7 +1849,6 @@ app.post("/api/sign/:token/fields", (req, res) => {
       actor: "party",
       eventType: "field_completed",
       metadata: { field_id: fieldId, field_key: field.field_key },
-      ip,
     });
     db.prepare(
       "UPDATE envelope_parties SET status = 'in_progress' WHERE id = ? AND status IN ('viewed','notified')"
@@ -1817,7 +1898,6 @@ app.post("/api/sign/:token/evidence", upload.single("file"), (req, res) => {
       `${token.party_id}-${reqRow.requirement_key}-${Date.now()}`,
       buf
     );
-    const { ip } = clientMeta(req);
     const id = newId();
     const retention = new Date();
     retention.setFullYear(retention.getFullYear() + 6);
@@ -1826,7 +1906,7 @@ app.post("/api/sign/:token/evidence", upload.single("file"), (req, res) => {
         id, party_id, envelope_id, requirement_id, review_status, original_name,
         mime, size_bytes, storage_ref, file_hash, uploaded_at, uploaded_ip,
         retention_expires_at
-      ) VALUES (?, ?, ?, ?, 'uploaded', ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, 'uploaded', ?, ?, ?, ?, ?, ?, NULL, ?)`
     ).run(
       id,
       token.party_id,
@@ -1838,7 +1918,6 @@ app.post("/api/sign/:token/evidence", upload.single("file"), (req, res) => {
       stored.storageRef,
       stored.sha256,
       now(),
-      ip,
       retention.toISOString()
     );
     appendEvent({
@@ -1852,7 +1931,6 @@ app.post("/api/sign/:token/evidence", upload.single("file"), (req, res) => {
         file_hash: stored.sha256,
         original_name: req.file.originalname,
       },
-      ip,
     });
     res.status(201).json({
       ok: true,
@@ -1871,7 +1949,7 @@ app.post("/api/sign/:token/sign", async (req, res) => {
     const { typedName, consent } = req.body || {};
     if (!consent) return res.status(400).json({ error: "Consent required" });
     const signature = readSignatureInput(req.body);
-    const { ip, userAgent } = clientMeta(req);
+    const { userAgent } = clientMeta(req);
 
     const result = await applySignatureAndCompleteParty({
       envelopeId: token.envelope_id,
@@ -1879,7 +1957,6 @@ app.post("/api/sign/:token/sign", async (req, res) => {
       method: signature.method,
       signatureDataUrl: signature.dataUrl,
       typedName,
-      ip,
       userAgent,
       tokenRow: token,
     });
@@ -1901,7 +1978,7 @@ app.post("/api/sign/:token/decline", (req, res) => {
   const token = resolveToken(req.params.token);
   if (!token) return res.status(401).json({ error: "Invalid or expired token" });
   const reason = req.body?.reason || "Declined";
-  const { ip, userAgent } = clientMeta(req);
+  const { userAgent } = clientMeta(req);
   db.prepare(
     "UPDATE envelope_parties SET status = 'declined', declined_reason = ? WHERE id = ?"
   ).run(reason, token.party_id);
@@ -1915,7 +1992,6 @@ app.post("/api/sign/:token/decline", (req, res) => {
     actor: "party",
     eventType: "declined",
     metadata: { reason },
-    ip,
     userAgent,
   });
   res.json({ ok: true, status: "declined" });
@@ -2031,6 +2107,7 @@ app.get("/api/diligence/:token", (req, res) => {
   try {
     const token = requireDiligenceToken(req, res);
     if (!token) return;
+    recordTokenAccess(token);
     res.json(diligenceSession(token.party_id));
   } catch (err) {
     res.status(400).json({ error: err.message || "Could not open this page" });
@@ -2137,12 +2214,11 @@ app.post("/api/diligence/:token/sign", async (req, res) => {
   try {
     const token = requireDiligenceToken(req, res);
     if (!token) return;
-    const { ip, userAgent } = clientMeta(req);
+    const { userAgent } = clientMeta(req);
     await signDueDiligence(token.envelope_id, {
       partyId: token.party_id,
       signature: readSignatureInput(req.body),
       typedName: req.body?.typedName,
-      ip,
       userAgent,
     });
     res.json(diligenceSession(token.party_id));

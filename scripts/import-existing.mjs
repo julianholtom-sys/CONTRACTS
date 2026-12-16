@@ -1,4 +1,4 @@
-// Import server/library from git HEAD blobs into Neon. Does not read the working tree.
+// Import server/library from git blobs. Default ref is main. Does not read the working tree.
 // Prints counts and digests only.
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -129,10 +129,12 @@ function fail(message) {
 }
 
 async function main() {
-  const listed = (await git(["ls-tree", "-r", "--name-only", "HEAD", "server/library/files"]))
+  const dryRun = process.argv.includes("--dry-run");
+  const ref = process.argv.slice(2).find((arg) => arg !== "--dry-run") || "main";
+  const listed = (await git(["ls-tree", "-r", "--name-only", ref, "server/library/files"]))
     .split(/\n/)
     .filter(Boolean);
-  const blobs = await gitBlobs(listed.map((rel) => "HEAD:" + rel));
+  const blobs = await gitBlobs(listed.map((rel) => ref + ":" + rel));
   const files = [];
   const hashes = [];
   let total = 0;
@@ -156,7 +158,7 @@ async function main() {
   const refs = new Set(files.map((file) => file.ref));
   if (refs.size !== files.length) fail("duplicate storage ref");
 
-  const recordsRaw = await git(["show", "HEAD:server/library/records.json"], true);
+  const recordsRaw = await git(["show", `${ref}:server/library/records.json`], true);
   const saved = JSON.parse(recordsRaw.toString("utf8"));
   const tables = saved.tables || {};
   const fileRefs = new Set();
@@ -179,6 +181,11 @@ async function main() {
   console.log("referenced_files=" + fileRefs.size);
   console.log("unreferenced_files=" + (refs.size - fileRefs.size));
   console.log("records_missing_file=" + recordsMissing);
+  console.log("git_ref=" + ref);
+  if (dryRun) {
+    console.log("dry_run=true");
+    return;
+  }
 
   const env = loadEnv(path.join(process.cwd(), ".env.local"));
   const connectionString = env.DATABASE_URL_UNPOOLED?.trim() || env.DATABASE_URL?.trim() || "";
@@ -269,7 +276,7 @@ async function main() {
 
     await client.query("SET default_transaction_read_only = off");
     await client.query("BEGIN");
-    const createdAt = (await git(["log", "-1", "--format=%cI", "HEAD"])).trim();
+    const createdAt = (await git(["log", "-1", "--format=%cI", ref])).trim();
     for (const table of order) {
       const pk = primaryKeys.get(table) || [];
       if (!pk.length) fail(table + " has no primary key");

@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+import/
+uploads/
+data/
+*.sqlite
+*.db
+.pglite/
+signatures/
+server/library/
+server/data/

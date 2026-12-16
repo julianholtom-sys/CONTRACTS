@@ -532,7 +532,6 @@ export async function signDueDiligence(envelopeId, {
   partyId,
   signature,
   typedName,
-  ip,
   userAgent,
 }) {
   const envelope = db.prepare("SELECT * FROM envelopes WHERE id = ?").get(envelopeId);
@@ -592,7 +591,6 @@ export async function signDueDiligence(envelopeId, {
     out,
     signedAt,
     signerName,
-    ip,
     sigFile,
     userAgent,
   });
@@ -650,7 +648,7 @@ async function appendSignaturePage(pdf, { envelope, party, image, font, bold, si
   });
 }
 
-function finishDueDiligenceSignature({ envelopeId, partyId, out, signedAt, signerName, ip, sigFile, userAgent }) {
+function finishDueDiligenceSignature({ envelopeId, partyId, out, signedAt, signerName, sigFile, userAgent }) {
   const stored = writeBytes("diligence", `${envelopeId}-due-diligence.pdf`, out);
   db.prepare(
     `UPDATE envelopes
@@ -661,7 +659,7 @@ function finishDueDiligenceSignature({ envelopeId, partyId, out, signedAt, signe
     signedAt,
     partyId,
     signerName,
-    ip || null,
+    null,
     sigFile.storageRef,
     stored.storageRef,
     stored.sha256,
@@ -676,7 +674,6 @@ function finishDueDiligenceSignature({ envelopeId, partyId, out, signedAt, signe
       file_hash: stored.sha256,
       signer_name: signerName,
     },
-    ip,
     userAgent,
   });
   return dueDiligenceState(envelopeId);

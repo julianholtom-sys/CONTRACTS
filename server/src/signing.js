@@ -348,7 +348,6 @@ export async function applySignatureAndCompleteParty({
   method,
   signatureDataUrl,
   typedName,
-  ip,
   userAgent,
   tokenRow,
 }) {
@@ -399,7 +398,7 @@ export async function applySignatureAndCompleteParty({
     `INSERT INTO signatures (
       id, party_id, envelope_id, method, signature_asset_ref, document_hash,
       consent_text, consent_given_at, signed_at, ip, user_agent
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)`
   ).run(
     sigId,
     partyId,
@@ -410,7 +409,6 @@ export async function applySignatureAndCompleteParty({
     CONSENT_TEXT,
     consentAt,
     signedAt,
-    ip || "",
     userAgent || "unknown"
   );
 
@@ -427,14 +425,14 @@ export async function applySignatureAndCompleteParty({
       .get(envelopeId, field.id);
     if (existing) {
       db.prepare(
-        `UPDATE field_values SET value = ?, value_hash = ?, captured_at = ?, captured_ip = ?, party_id = ?
+        `UPDATE field_values SET value = ?, value_hash = ?, captured_at = ?, captured_ip = NULL, party_id = ?
          WHERE id = ?`
-      ).run(value, valueHash, signedAt, ip || null, partyId, existing.id);
+      ).run(value, valueHash, signedAt, partyId, existing.id);
     } else {
       db.prepare(
         `INSERT INTO field_values (
           id, envelope_id, field_id, party_id, value, value_hash, captured_at, captured_ip
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`
       ).run(
         newId(),
         envelopeId,
@@ -442,8 +440,7 @@ export async function applySignatureAndCompleteParty({
         partyId,
         value,
         valueHash,
-        signedAt,
-        ip || null
+        signedAt
       );
     }
   }
@@ -465,7 +462,6 @@ export async function applySignatureAndCompleteParty({
     actor: `party`,
     eventType: "consent_given",
     metadata: { consent_text: CONSENT_TEXT },
-    ip,
     userAgent,
   });
   appendEvent({
@@ -477,7 +473,6 @@ export async function applySignatureAndCompleteParty({
       signature_id: sigId,
       document_hash: envelope.baked_hash,
     },
-    ip,
     userAgent,
   });
 

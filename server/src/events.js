@@ -32,7 +32,6 @@ export function appendEvent({
   actor = "system",
   eventType,
   metadata = {},
-  ip = null,
   userAgent = null,
 }) {
   const createdAt = now();
@@ -41,6 +40,7 @@ export function appendEvent({
     .get();
   const prevHash = last?.row_hash || GENESIS;
   const metadataJson = JSON.stringify(metadata || {});
+  const recordedIp = null;
   const rowHash = sha256(
     canonicalEvent({
       envelope_id: envelopeId,
@@ -48,7 +48,7 @@ export function appendEvent({
       actor,
       event_type: eventType,
       metadata_json: metadataJson,
-      ip,
+      ip: recordedIp,
       user_agent: userAgent,
       created_at: createdAt,
       prev_hash: prevHash,
@@ -69,7 +69,7 @@ export function appendEvent({
       actor,
       eventType,
       metadataJson,
-      ip,
+      recordedIp,
       userAgent,
       createdAt,
       prevHash,
