@@ -716,6 +716,12 @@ export async function ensureSeed() {
   ensureRecordedCompliance();
   applyLibraryCompliance(readLibraryRows("compliance_company")[0]);
   await ensureRecordedContractors();
+  try {
+    const { restoreSavedLibrary } = await import("./libraryRestore.js");
+    restoreSavedLibrary();
+  } catch (err) {
+    console.error("Library restore failed:", err.message);
+  }
   markSampleRecords();
   for (const template of db.prepare("SELECT id FROM templates").all()) {
     ensureStoredDateFields(template.id);
