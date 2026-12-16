@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-16
 
+Postgres is the only store the app opens (16 Dec 2026). A missing `DATABASE_URL`, a failed connection, or a connection that is not TLS (`sslmode=require` or stricter) refuses to start. Uploaded files stay in that database. Startup does not copy `server/library` or `server/data`, and it does not open SQLite or `.pglite`. Those folders are still on disk. The compliance letter and mailbox now live on the compliance company row. The first admin password comes from `ATTEST_ADMIN_PASSWORD` when the stored hash is empty, and it is not written to a file.
+
 This file is the **cross-device continuity log**. Chat history does not reliably travel between phone and desktop agents. Keep this (and `AGENTS.md`) current in git.
 
 ## What this is
@@ -10,9 +12,9 @@ Local Attest e-sign app implementing the three-party data model from `docs/esign
 
 | Brief | Local |
 | --- | --- |
-| Postgres | Postgres when `DATABASE_URL` is set (the hosted copy). PGlite in `.pglite/` otherwise. Uploaded files are rows in that database. The old `server/data/attest.sqlite` file is no longer opened. |
-| GCS | Stored with the database, with a local copy under `server/data/files/**` when the disk is writable |
-| Google Identity | Email and password on the server (shared SQLite) |
+| Postgres | Postgres only (`DATABASE_URL`, TLS required). Uploaded files are rows in that database. |
+| GCS | Stored in the database. The app does not keep a disk copy. |
+| Google Identity | Email and password on the server (Postgres) |
 | Transactional email | SMTP (or Outlook on Windows) + outbox log |
 
 Parent brand / sending company context: **Union Payroll** — https://union-payroll.ltd/

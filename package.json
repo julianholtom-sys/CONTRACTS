@@ -2,7 +2,7 @@
   "name": "attest",
   "version": "1.0.0",
   "private": true,
-  "description": "Attest — local three-party e-sign framework (SQLite + disk, no Google/GCS)",
+  "description": "Attest — three-party e-sign framework (Postgres, no Google/GCS)",
   "scripts": {
     "dev": "concurrently -n server,client -c teal,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client && node scripts/migrate.mjs",
