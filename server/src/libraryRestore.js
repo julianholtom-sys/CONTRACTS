@@ -19,15 +19,19 @@ function storageRef(value) {
 }
 
 function ensureStored(value) {
-  const ref = storageRef(value);
-  if (!ref || ref.includes("..")) return "";
-  const present = db.prepare("SELECT 1 AS present FROM stored_files WHERE storage_ref = ?").get(ref);
-  if (present) return ref;
-  const root = path.join(findLibraryDir(), "files");
-  const full = path.resolve(root, ...ref.split("/"));
-  if (!full.startsWith(root) || !fs.existsSync(full)) return ref;
-  saveStoredRef(ref, fs.readFileSync(full));
-  return ref;
+  try {
+    const ref = storageRef(value);
+    if (!ref || ref.includes("..")) return "";
+    const present = db.prepare("SELECT 1 AS present FROM stored_files WHERE storage_ref = ?").get(ref);
+    if (present) return ref;
+    const root = path.join(findLibraryDir(), "files");
+    const full = path.resolve(root, ...ref.split("/"));
+    if (!full.startsWith(root) || !fs.existsSync(full)) return "";
+    saveStoredRef(ref, fs.readFileSync(full));
+    return ref;
+  } catch {
+    return "";
+  }
 }
 
 function moveEntity(fromId, toId) {
@@ -114,7 +118,8 @@ function preferSavedPack(entityId, contractType) {
 export function restoreSavedLibrary() {
   if (restored) return { restored: true };
   if (!fs.existsSync(path.join(findLibraryDir(), "records.json"))) return { restored: false };
-  importLibrary();
+  try {
+  importLibrary({ files: false });
   const ids = brokerIds();
   for (const table of DOCUMENT_TABLES) {
     try {
@@ -181,4 +186,9 @@ export function restoreSavedLibrary() {
   }
   restored = true;
   return { restored: true };
+  } catch (err) {
+    console.error("Library restore failed:", err.message);
+    restored = true;
+    return { restored: false };
+  }
 }
