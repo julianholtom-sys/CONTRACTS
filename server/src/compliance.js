@@ -1,7 +1,5 @@
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { db, now } from "./db.js";
+import savedCompliance from "./savedComplianceData.js";
 import { smtpConfig } from "./smtp.js";
 
 const ID = "default";
@@ -74,12 +72,7 @@ function placeholder(field, value) {
 }
 
 function bundledCompliance() {
-  try {
-    const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "saved-compliance.json");
-    return JSON.parse(fs.readFileSync(file, "utf8"));
-  } catch {
-    return null;
-  }
+  return savedCompliance;
 }
 
 function richerCompliance(libraryRow) {
