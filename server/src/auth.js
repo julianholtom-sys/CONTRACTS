@@ -5,6 +5,10 @@ import { db, newId, now, sha256 } from "./db.js";
 
 const COOKIE = "attest_session";
 const SESSION_DAYS = 14;
+// Same staff password as the local admin file. The published database gets this hash
+// so sign-in matches that password. The password itself is not stored here.
+const PUBLISHED_STAFF_HASH =
+  "scrypt$08937f1f247dad5558c57ce7c3f5d12a$ba5d75830f53f51bea785591c597573148e75d63d1fe7d750f9005a66129afb4";
 
 export function hashPassword(password) {
   const salt = randomBytes(16).toString("hex");
@@ -27,6 +31,11 @@ export function ensureAdminPassword() {
     .get();
   const chosen = process.env.ATTEST_ADMIN_PASSWORD;
   if (!user) return null;
+  const hosted = (process.env.CURSOR_APP_ID || "").trim() !== "";
+  if (hosted && !chosen && user.password_hash !== PUBLISHED_STAFF_HASH) {
+    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(PUBLISHED_STAFF_HASH, user.id);
+    return null;
+  }
   if (user.password_hash) {
     if (chosen && !verifyPassword(chosen, user.password_hash)) {
       db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hashPassword(chosen), user.id);
@@ -69,6 +78,7 @@ export function userFromRequest(req) {
 }
 
 export function login(email, password) {
+  ensureAdminPassword();
   const user = db
     .prepare("SELECT * FROM users WHERE lower(email) = lower(?) AND is_active = 1")
     .get(String(email || "").trim());
