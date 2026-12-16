@@ -99,7 +99,7 @@ export function brokerSchedules(entityId, typeKey = null) {
     .prepare(
       `SELECT * FROM appendices
        WHERE is_active = 1 AND entity_id = ?
-         AND (? IS NULL OR contract_types IS NULL OR instr(',' || contract_types || ',', ',' || ? || ',') > 0)
+         AND (CAST(? AS text) IS NULL OR contract_types IS NULL OR strpos(',' || contract_types || ',', ',' || CAST(? AS text) || ',') > 0)
        ORDER BY name`
     )
     .all(entityId, typeKey, typeKey);
