@@ -5,6 +5,7 @@ import { emptyParty } from "../PartyFields.jsx";
 import ConfirmDialog from "../ConfirmDialog.jsx";
 import SaveProgressBar from "../SaveProgressBar.jsx";
 import SavedSignature from "../SavedSignature.jsx";
+import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "../ui.jsx";
 
 const COPY = {
   contractor: {
@@ -31,12 +32,15 @@ export default function PartyRecords({ kind }) {
 function PartyList({ kind, copy }) {
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setLoading(true);
     api
       .parties(kind)
       .then(setRows)
-      .catch((err) => setError(err.message));
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   }, [kind]);
 
   const groups = [];
@@ -49,17 +53,21 @@ function PartyList({ kind, copy }) {
 
   return (
     <div>
-      <section className="hero-panel">
-        <h1>{copy.title}</h1>
-        <p>{copy.intro}</p>
-      </section>
-      <div className="toolbar">
-        <Link className="btn" to={`${copy.path}/new`}>
-          Add {copy.one.toLowerCase()}
-        </Link>
-      </div>
-      {error ? <p className="error">{error}</p> : null}
-      {groups.map((group) => (
+      <PageHeader
+        title={copy.title}
+        lede={copy.intro}
+        action={
+          <Link className="btn" to={`${copy.path}/new`}>
+            Add {copy.one.toLowerCase()}
+          </Link>
+        }
+      />
+      <ErrorState>{error}</ErrorState>
+      {loading ? <LoadingState>{`Loading ${copy.title.toLowerCase()}…`}</LoadingState> : null}
+      {!loading && !error && rows.length === 0 ? (
+        <EmptyState title={`No ${copy.title.toLowerCase()} yet`}>{`Add a ${copy.one.toLowerCase()} when you are ready.`}</EmptyState>
+      ) : null}
+      {!loading && rows.length > 0 ? groups.map((group) => (
         <div key={group.name || "all"} className="envelope-list">
           {group.name ? <h2>{group.name}</h2> : null}
           {group.rows.map((row) => (
@@ -71,13 +79,15 @@ function PartyList({ kind, copy }) {
                 </h3>
                 <div className="meta">
                   {row.company_number || "No company number"} · {row.signer_name}
-                  {row.uploadsComplete ? " · documents on file" : " · documents still needed"}
                 </div>
+                <StatusBadge status={row.uploadsComplete ? "completed" : "sent"}>
+                  {row.uploadsComplete ? "Documents on file" : "Documents still needed"}
+                </StatusBadge>
               </Link>
             </div>
           ))}
         </div>
-      ))}
+      )) : null}
     </div>
   );
 }

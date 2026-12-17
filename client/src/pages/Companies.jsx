@@ -2,18 +2,22 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import ConfirmDialog from "../ConfirmDialog.jsx";
+import { EmptyState, ErrorState, LoadingState, PageHeader } from "../ui.jsx";
 
 export default function Companies() {
   const [companies, setCompanies] = useState([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [pending, setPending] = useState(null);
 
   function load() {
+    setLoading(true);
     return api
       .listEntities()
       .then(setCompanies)
-      .catch((err) => setError(err.message));
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   }
 
   useEffect(() => {
@@ -37,20 +41,21 @@ export default function Companies() {
 
   return (
     <div>
-      <section className="hero-panel">
-        <h1>Brokers</h1>
-        <p>
-          Each broker has company details and a brand SVG. Front and back covers are set
-          on each of that broker’s contracts and due diligence packs.
-        </p>
-      </section>
-      <div className="toolbar">
-        <Link className="btn" to="/brokers/new">
-          Add broker
-        </Link>
-      </div>
-      {error ? <p className="error">{error}</p> : null}
-      <div className="envelope-list">
+      <PageHeader
+        title="Brokers"
+        lede="Each broker has company details and a brand SVG. Front and back covers are set on each of that broker’s contracts and due diligence packs."
+        action={
+          <Link className="btn" to="/brokers/new">
+            Add broker
+          </Link>
+        }
+      />
+      <ErrorState>{error}</ErrorState>
+      {loading ? <LoadingState>Loading brokers…</LoadingState> : null}
+      {!loading && !error && companies.length === 0 ? (
+        <EmptyState title="No brokers yet">Add a broker to keep its contracts and covers.</EmptyState>
+      ) : null}
+      {!loading && companies.length > 0 ? <div className="envelope-list">
         {companies.map((company, i) => (
           <div
             key={company.id}
@@ -75,7 +80,7 @@ export default function Companies() {
             </div>
           </div>
         ))}
-      </div>
+      </div> : null}
       {pending ? (
         <ConfirmDialog
           title="Are you sure?"

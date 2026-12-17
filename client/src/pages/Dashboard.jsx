@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import ConfirmDialog from "../ConfirmDialog.jsx";
+import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "../ui.jsx";
 
 function when(value) {
   if (!value) return "";
@@ -54,55 +55,53 @@ export default function Dashboard() {
 
   return (
     <div>
-      <section className="hero-panel">
-        <h1>Contracts in progress</h1>
-        <p>Drafts and contracts that have already been started.</p>
-      </section>
+      <PageHeader
+        title="Contracts in progress"
+        lede="Drafts and contracts that have already been started."
+        action={
+          <Link className="btn" to="/">
+            Start another
+          </Link>
+        }
+      />
 
-      <div className="toolbar">
-        <Link className="btn" to="/">
-          Start another
-        </Link>
-      </div>
+      <ErrorState>{error}</ErrorState>
+      {loading ? <LoadingState>Loading contracts…</LoadingState> : null}
 
-      {error ? <p className="error">{error}</p> : null}
-      {loading ? <p className="muted">Loading…</p> : null}
-
-      {!loading && inProgress.length === 0 ? (
-        <div className="empty">No contracts in progress.</div>
-      ) : (
+      {!loading && !error && inProgress.length === 0 ? (
+        <EmptyState title="No contracts in progress">Drafts and sent contracts will be listed here.</EmptyState>
+      ) : null}
+      {!loading && inProgress.length > 0 ? (
         <div className="envelope-list">
-          {inProgress.map((env, i) => (
-            <Link
-              key={env.id}
-              to={`/envelopes/${env.id}`}
-              className="envelope-row"
-              style={{ animationDelay: `${Math.min(i, 8) * 0.04}s` }}
-            >
+          {inProgress.map((env) => (
+            <Link key={env.id} to={`/envelopes/${env.id}`} className="envelope-row">
               <div>
                 <h3>
                   {env.title || "Untitled"}{" "}
-                  {env.is_sample ? <span className="badge draft">Sample</span> : null}
+                  {env.is_sample ? <StatusBadge status="draft">Sample</StatusBadge> : null}
                 </h3>
                 <div className="meta">
                   {env.entity?.display_name || "Entity"} · {env.contract_type_label || `${env.party_count} parties`} ·{" "}
                   {when(env.created_at)}
                 </div>
               </div>
-              <span className={`badge ${env.status}`}>{env.status}</span>
+              <StatusBadge status={env.status} />
             </Link>
           ))}
         </div>
-      )}
+      ) : null}
 
-      <section className="hero-panel" id="completed" style={{ marginTop: "2rem" }}>
-        <h1>Completed contracts</h1>
-        <p>Finished contracts kept in the app. Open one, download it, or delete it.</p>
-      </section>
+      <div id="completed" className="page-section">
+        <PageHeader
+          title="Completed contracts"
+          lede="Finished contracts kept in the app. Open one, download it, or delete it."
+        />
+      </div>
 
-      {!loading && completed.length === 0 ? (
-        <div className="empty">No completed contracts yet.</div>
-      ) : (
+      {!loading && !error && completed.length === 0 ? (
+        <EmptyState title="No completed contracts yet">Finished contracts are kept here.</EmptyState>
+      ) : null}
+      {!loading && completed.length > 0 ? (
         <div className="envelope-list">
           {completed.map((env) => (
             <article className="envelope-row" key={env.id}>
@@ -127,7 +126,7 @@ export default function Dashboard() {
             </article>
           ))}
         </div>
-      )}
+      ) : null}
 
       {pendingDelete ? (
         <ConfirmDialog

@@ -1,3 +1,15 @@
+export function PageHeader({ title, lede, action }) {
+  return (
+    <header className="page-header">
+      <div>
+        <h1>{title}</h1>
+        {lede ? <p>{lede}</p> : null}
+      </div>
+      {action ? <div className="page-header-action">{action}</div> : null}
+    </header>
+  );
+}
+
 export function LoadingState({ children = "Loading…" }) {
   return (
     <p className="state state-loading" role="status">

@@ -8,6 +8,7 @@ import {
   isHtmlSignatureFile,
 } from "../gmailSignature.js";
 import { introForBroker } from "../introEmail.js";
+import { ErrorState, LoadingState, PageHeader } from "../ui.jsx";
 
 const empty = {
   display_name: "",
@@ -120,18 +121,15 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
     }
   }
 
-  if (!ready) return <p className="muted">Loading…</p>;
+  if (!ready && !error) return <LoadingState>Loading the compliance company…</LoadingState>;
 
   return (
     <div>
       {embedded ? null : (
-        <section className="hero-panel">
-          <h1>Compliance company</h1>
-          <p>
-            Contracts and due diligence packs are sent by this company, on behalf of
-            the broker. The introductory email comes from here.
-          </p>
-        </section>
+        <PageHeader
+          title="Compliance company"
+          lede="Contracts and due diligence packs are sent by this company, on behalf of the broker. The introductory email comes from here."
+        />
       )}
       <form className="panel form-grid" onSubmit={onSave}>
         <h2>Company details</h2>
@@ -279,7 +277,7 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
             placeholder={form.smtp_configured ? "Saved — enter a new one to replace it" : "App password"}
           />
         </label>
-        {error ? <p className="error">{error}</p> : null}
+        <ErrorState>{error}</ErrorState>
         {notice ? <p className="verify-ok">{notice}</p> : null}
         <div className="toolbar">
           <button className="btn" type="submit" disabled={busy}>
