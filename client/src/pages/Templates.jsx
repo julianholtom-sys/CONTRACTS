@@ -29,7 +29,7 @@ export default function Templates() {
     <div>
       <PageHeader
         title="Contract templates"
-        lede="Each broker has a 3-way lower, a 3-way higher and a 4-way contract, and its own schedules."
+        lede="Each broker has one front cover and one back cover, then a 3-way lower, a 3-way higher and a 4-way contract, and its own schedules. The covers already saved for the broker are shown here."
         action={
           <Link className="btn" to="/brokers/new">
             Add broker

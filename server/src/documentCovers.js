@@ -35,10 +35,36 @@ export function coverView(row) {
   return {
     id: row.id,
     file_name: row.file_name,
+    mime: row.mime || "application/pdf",
     document: row.document,
     contract_type: row.contract_type,
     side: row.side,
+    source: "cover",
   };
+}
+
+/** A cover saved on the broker record before covers were stored on their own. */
+function assetCover(entityId, side) {
+  const kind = side === "front" ? "front_cover" : "back_cover";
+  const row = db
+    .prepare(
+      `SELECT id, name, mime FROM entity_assets
+       WHERE entity_id = ? AND kind = ? AND is_active = 1
+       ORDER BY created_at DESC LIMIT 1`
+    )
+    .get(entityId, kind);
+  if (!row) return null;
+  return {
+    id: row.id,
+    file_name: row.name || `${side} cover`,
+    mime: row.mime || "",
+    side,
+    source: "asset",
+  };
+}
+
+function coverFor(entityId, document, contractType, side) {
+  return coverView(coverRow(entityId, document, contractType, side)) || assetCover(entityId, side);
 }
 
 /** The same front and back cover, repeated for each document so older callers still find it. */
@@ -48,8 +74,8 @@ export function coverMap(entityId) {
     map[document] = {};
     for (const type of COVER_TYPES) {
       map[document][type] = {
-        front: coverView(coverRow(entityId, document, type, "front")),
-        back: coverView(coverRow(entityId, document, type, "back")),
+        front: coverFor(entityId, document, type, "front"),
+        back: coverFor(entityId, document, type, "back"),
       };
     }
   }

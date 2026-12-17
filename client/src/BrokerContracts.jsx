@@ -42,7 +42,8 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
   async function confirmDelete() {
     if (!pending) return;
     await run("delete", async () => {
-      if (pending.cover) await api.deleteBrokerCover(entityId, pending.cover.document, pending.cover.type, pending.cover.side);
+      if (pending.cover?.assetId) await api.deleteEntityAsset(entityId, pending.cover.assetId);
+      else if (pending.cover) await api.deleteBrokerCover(entityId, pending.cover.document, pending.cover.type, pending.cover.side);
       else if (pending.pack) await api.deleteBrokerPack(entityId, pending.pack);
       else if (pending.type) await api.deleteBrokerContract(entityId, pending.type);
       else await api.deleteAppendix(pending.id);
@@ -92,9 +93,12 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
             onUpload={(side, file) =>
               run(`cover-${side}`, () => api.uploadBrokerCover(entityId, "contract", "three_lower", side, file))
             }
-            onDelete={(side) =>
+            onDelete={(side, cover) =>
               setPending({
-                cover: { document: "contract", type: "three_lower", side },
+                cover:
+                  cover?.source === "asset"
+                    ? { assetId: cover.id, side }
+                    : { document: "contract", type: "three_lower", side },
                 name: `${brokerName}’s ${side} cover`,
               })
             }
@@ -282,19 +286,24 @@ function CoverPair({ entityId, document, type, covers, busy, onUpload, onDelete 
     <div className="cover-pair">
       {["front", "back"].map((side) => {
         const cover = covers?.[side];
+        const previewUrl = !cover
+          ? ""
+          : cover.source === "asset"
+            ? api.entityAssetUrl(entityId, cover.id)
+            : api.brokerCoverFileUrl(entityId, document, type, side);
         return (
           <FileSlot
             key={side}
             label={side === "front" ? "Front cover" : "Back cover"}
             fileName={cover?.file_name}
-            mime="application/pdf"
+            mime={cover?.mime || "application/pdf"}
             present={Boolean(cover)}
-            previewUrl={cover ? api.brokerCoverFileUrl(entityId, document, type, side) : ""}
+            previewUrl={previewUrl}
             busy={busy}
             uploadLabel="Upload content"
             emptyText="No cover yet."
             onUpload={(file) => onUpload(side, file)}
-            onDelete={cover ? () => onDelete(side) : null}
+            onDelete={cover ? () => onDelete(side, cover) : null}
           />
         );
       })}
