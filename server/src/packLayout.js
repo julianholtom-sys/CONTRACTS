@@ -684,8 +684,11 @@ async function addTemplateCover(out, bytes, fonts, fill = {}, { allPages = false
 /**
  * Builds a cover from the broker's front cover: the artwork stays, its own words are removed,
  * and the details are set where the cover's text blocks were. With no `content.title` the
- * cover's own title is kept. A cover with named fields is filled from `content.fill` instead
- * (see addTemplateCover). Returns false when the cover has no details panel to fill.
+ * cover's own title is kept. A replacement title uses the size, weight, colour, letter-spacing
+ * and position of the title already on the cover. An extra party, such as the supplier on a
+ * 4-way, is added in the existing party block in that block's formatting and left out when
+ * empty. A cover with named fields is filled from `content.fill` instead (see addTemplateCover).
+ * Returns false when the cover has no details panel to fill.
  */
 export async function addBrandedCover(out, frontAsset, { font, bold, theme }, content) {
   if (!frontAsset) return false;

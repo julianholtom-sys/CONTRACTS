@@ -98,7 +98,12 @@ function brokerValues(entity) {
   };
 }
 
-/** Merge values for a contract's own front or back cover. */
+/**
+ * Merge values for a contract's own front or back cover.
+ * A 4-way supplier value fills the cover's existing party block in that block's own
+ * formatting, and is left blank on a 3-way. Section titles keep the formatting already
+ * on the cover; only the words change (user decision, 17 Dec 2026).
+ */
 export function contractCoverValues(envelope, entity, byRole, issuedOn) {
   const reference = contractReference(envelope, "CT");
   return {
