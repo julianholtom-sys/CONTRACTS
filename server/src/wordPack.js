@@ -291,7 +291,9 @@ function packDefaults(envelope, people) {
     values[`insurance.${policy.key}.insurer`] = policy.insurer;
     values[`insurance.${policy.key}.policy`] = policy.policyNumber;
     values[`insurance.${policy.key}.limit`] = policy.cover != null ? `£${policy.cover.toLocaleString("en-GB")}` : "";
-    values[`insurance.${policy.key}.expiry`] = policy.expiresOn;
+    values[`insurance.${policy.key}.expiry`] = policy.continuous
+      ? `Continuous from ${policy.startedOn || ""}`.trim()
+      : policy.expiresOn;
   }
   if (contractor?.signer_name) values["contractor_guarantor.name"] = contractor.signer_name;
   if (supplier?.signer_name) values["supplier_guarantor.name"] = supplier.signer_name;
@@ -416,6 +418,7 @@ function publicFile(file) {
     id: file.id,
     source: file.source,
     original_name: file.original_name,
+    mime: file.mime || "",
     label: file.source === "record" ? file.label : "",
     created_at: file.created_at,
     party_id: file.source === "record" ? file.party_id : null,

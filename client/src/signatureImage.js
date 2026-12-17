@@ -99,20 +99,38 @@ function clearPaper(ctx, width, height) {
   ctx.putImageData(image, 0, 0);
 }
 
+function pngWithinLimit(canvas) {
+  let url = canvas.toDataURL("image/png");
+  let box = canvas;
+  while (url.length > 6 * 1024 * 1024 && box.width > 40) {
+    const next = document.createElement("canvas");
+    next.width = Math.max(40, Math.round(box.width / 2));
+    next.height = Math.max(20, Math.round(box.height / 2));
+    next.getContext("2d").drawImage(box, 0, 0, next.width, next.height);
+    box = next;
+    url = box.toDataURL("image/png");
+  }
+  return url;
+}
+
 export async function imageFileSignature(file) {
-  if (!/^image\/(png|jpeg|webp)$/.test(file?.type || "")) {
+  const type = String(file?.type || "");
+  const name = String(file?.name || "");
+  if (!/^image\/(png|jpe?g|webp)$/.test(type) && !/\.(png|jpe?g|webp)$/i.test(name)) {
     throw new Error("Choose a PNG, JPEG or WebP image");
   }
   if (file.size > 10 * 1024 * 1024) throw new Error("The image must be under 10 MB");
   const img = await loadImage(file);
-  const scale = Math.min(1, 1600 / img.naturalWidth, 800 / img.naturalHeight);
+  const scale = Math.min(1, 1200 / img.naturalWidth, 500 / img.naturalHeight);
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
   canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const original = ctx.getImageData(0, 0, canvas.width, canvas.height);
   clearPaper(ctx, canvas.width, canvas.height);
-  const dataUrl = trimCanvas(canvas, 6);
-  if (!dataUrl) throw new Error("No signature was found in that image");
-  return dataUrl;
+  const cleaned = trimCanvas(canvas, 6);
+  if (cleaned) return cleaned.length > 6 * 1024 * 1024 ? pngWithinLimit(canvas) : cleaned;
+  ctx.putImageData(original, 0, 0);
+  return trimCanvas(canvas, 6) || pngWithinLimit(canvas);
 }

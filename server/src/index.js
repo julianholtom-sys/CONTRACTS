@@ -30,7 +30,8 @@ import {
 } from "./signing.js";
 import { ensureSeed, ensureSigningEvidence } from "./seed.js";
 import { isPublicApi, login, logout, userFromRequest } from "./auth.js";
-import { lookupCompany } from "./companiesHouse.js";
+import { firstPagePdf, lookupCompany } from "./companiesHouse.js";
+import { pageShape } from "./pageShape.js";
 import { localDay } from "./ddChecks.js";
 import { coverRow, coverView, deleteDocumentCover, saveDocumentCover } from "./documentCovers.js";
 import { missingEngagement, storedFee, storedPaymentModels, wordContractNeeds } from "./wordContract.js";
@@ -66,6 +67,7 @@ import {
   savePartyRecord,
   deletePartyRecord,
   deletePartyUpload,
+  refreshInsuranceDetails,
   savePartyUpload,
 } from "./partyRecords.js";
 import {
@@ -331,30 +333,49 @@ const MIME_EXTENSION = {
 
 function dispositionFilename(filename, contentType) {
   const ext = MIME_EXTENSION[String(contentType || "").toLowerCase()] || "";
-  const cleaned = String(filename || "file").replace(/["\r\n]/g, "").trim() || "file";
-  if (!ext || cleaned.toLowerCase().endsWith(ext)) return cleaned;
-  const dot = cleaned.lastIndexOf(".");
-  const stem = dot > 0 ? cleaned.slice(0, dot) : cleaned;
-  return `${stem || "file"}${ext}`;
+  let cleaned = String(filename || "file")
+    .replace(/[^\w.\-]+/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^[_.]+|[_.]+$/g, "");
+  if (!cleaned) cleaned = "file";
+  if (ext && !cleaned.toLowerCase().endsWith(ext)) {
+    cleaned = cleaned.replace(/\.[a-z0-9]{1,8}$/i, "");
+    cleaned = `${cleaned || "file"}${ext}`;
+  }
+  return cleaned.slice(0, 120);
 }
 
 function sendStoredBytes(res, bytes, { contentType = "application/octet-stream", filename = "file" } = {}) {
   const type = contentType || "application/octet-stream";
   const name = dispositionFilename(filename, type);
-  const attachment = type === "image/svg+xml" || name.toLowerCase().endsWith(".svg");
+  const viewable = type === "application/pdf" || (type.startsWith("image/") && type !== "image/svg+xml");
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("Content-Security-Policy", "sandbox");
   res.setHeader("Content-Type", type);
-  res.setHeader("Content-Disposition", `${attachment ? "attachment" : "inline"}; filename="${name}"`);
+  res.setHeader("Content-Disposition", `${viewable ? "inline" : "attachment"}; filename="${name}"`);
+  if (!viewable) res.setHeader("Content-Security-Policy", "sandbox");
   res.send(bytes);
 }
 
-function sendStoredPdf(res, storageRef, filename) {
+async function sendShape(req, res, bytes, filename) {
+  if (String(req.query.shape || "") !== "1") return false;
+  try {
+    const shape = await pageShape(bytes, filename);
+    res.json(shape || { width: 0, height: 0 });
+  } catch {
+    res.json({ width: 0, height: 0 });
+  }
+  return true;
+}
+
+async function sendStoredPdf(req, res, storageRef, filename) {
   const ref = String(storageRef || "").replace(/^local:\/\//, "");
-  sendStoredBytes(res, readBytes(ref), {
+  const name = filename || fileNameFromRef(ref);
+  const bytes = readBytes(ref);
+  if (await sendShape(req, res, bytes, name)) return;
+  sendStoredBytes(res, bytes, {
     contentType: "application/pdf",
-    filename: filename || fileNameFromRef(ref),
+    filename: name,
   });
 }
 
@@ -501,8 +522,9 @@ app.post("/api/parties/:kind", (req, res) => {
   }
 });
 
-app.get("/api/parties/:id", (req, res) => {
+app.get("/api/parties/:id", async (req, res) => {
   try {
+    await refreshInsuranceDetails(req.params.id);
     res.json(getPartyRecord(req.params.id));
   } catch (err) {
     res.status(404).json({ error: err.message });
@@ -559,21 +581,36 @@ app.delete("/api/parties/:id", (req, res) => {
   }
 });
 
-app.delete("/api/parties/:id/files/:fileId", (req, res) => {
+app.delete("/api/parties/:id/files/:fileId", async (req, res) => {
   try {
-    res.json(deletePartyUpload(req.params.id, req.params.fileId));
+    res.json(await deletePartyUpload(req.params.id, req.params.fileId));
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
 });
 
-app.get("/api/parties/:id/files/:fileId", (req, res) => {
-  const file = readPartyFile(req.params.id, req.params.fileId);
-  if (!file) return res.status(404).json({ error: "File not found" });
-  sendStoredBytes(res, readBytes(file.storage_ref), {
-    contentType: storedMime(file.storage_ref),
-    filename: "file",
-  });
+app.get("/api/parties/:id/files/:fileId", async (req, res) => {
+  try {
+    const file = readPartyFile(req.params.id, req.params.fileId);
+    if (!file) return res.status(404).json({ error: "File not found" });
+    let bytes = readBytes(file.storage_ref);
+    if (file.source === "companies_house") {
+      try {
+        bytes = await firstPagePdf(bytes);
+      } catch {
+        /* A filing that cannot be trimmed is still the stored certificate. */
+      }
+    }
+    const type = storedMime(file.storage_ref, file.mime || "application/octet-stream");
+    const filename = file.original_name || "file";
+    if (await sendShape(req, res, bytes, filename)) return;
+    sendStoredBytes(res, bytes, {
+      contentType: type,
+      filename,
+    });
+  } catch (err) {
+    if (!res.headersSent) res.status(400).json({ error: "File could not be opened" });
+  }
 });
 
 app.delete("/api/parties/:id/signature", (req, res) => {
@@ -757,11 +794,21 @@ app.get("/api/brand-pack", (req, res) => {
 });
 
 app.get("/api/entities", (_req, res) => {
+  const logoByEntity = new Map();
+  for (const asset of db
+    .prepare(
+      `SELECT entity_id, id FROM entity_assets
+       WHERE kind = 'logo' AND is_active = 1
+       ORDER BY created_at DESC`
+    )
+    .all()) {
+    if (!logoByEntity.has(asset.entity_id)) logoByEntity.set(asset.entity_id, asset.id);
+  }
   res.json(
     db
       .prepare("SELECT * FROM entities WHERE is_active = 1 ORDER BY display_name")
       .all()
-      .map(serializeEntity)
+      .map((row) => ({ ...serializeEntity(row), logo_id: logoByEntity.get(row.id) || null }))
   );
 });
 
@@ -1094,15 +1141,17 @@ app.delete("/api/entities/:id/assets/:assetId", (req, res) => {
   res.status(204).end();
 });
 
-app.get("/api/entities/:id/assets/:assetId/file", (req, res) => {
+app.get("/api/entities/:id/assets/:assetId/file", async (req, res) => {
   const asset = db
     .prepare("SELECT * FROM entity_assets WHERE id = ? AND entity_id = ?")
     .get(req.params.assetId, req.params.id);
   if (!asset) return res.status(404).json({ error: "Not found" });
   const bytes = readBytes(asset.storage_ref);
+  const filename = asset.name || "file";
+  if (await sendShape(req, res, bytes, filename)) return;
   sendStoredBytes(res, bytes, {
     contentType: storedMime(asset.storage_ref),
-    filename: asset.name || "file",
+    filename,
   });
 });
 
@@ -1205,11 +1254,11 @@ app.post("/api/templates/master/file", upload.single("file"), async (req, res) =
   }
 });
 
-app.get("/api/templates/master/file", (_req, res) => {
+app.get("/api/templates/master/file", async (req, res) => {
   const t = getMasterTemplate();
   if (!t) return res.status(404).json({ error: "Master contract not found" });
   try {
-    sendStoredPdf(res, t.source_url, fileNameFromRef(t.source_url));
+    await sendStoredPdf(req, res, t.source_url, fileNameFromRef(t.source_url));
   } catch (err) {
     res.status(404).json({ error: err.message });
   }
@@ -1274,12 +1323,12 @@ app.patch("/api/brokers/:entityId/contracts/:type", (req, res) => {
   }
 });
 
-app.get("/api/brokers/:entityId/contracts/:type/file", (req, res) => {
+app.get("/api/brokers/:entityId/contracts/:type/file", async (req, res) => {
   try {
     const template = brokerContracts(req.params.entityId).masters[req.params.type];
     if (!template) return res.status(404).json({ error: "No contract uploaded" });
     const row = db.prepare("SELECT source_url FROM templates WHERE id = ?").get(template.id);
-    sendStoredPdf(res, row.source_url, template.file_name.replace(/\.docx$/i, ".pdf"));
+    await sendStoredPdf(req, res, row.source_url, template.file_name.replace(/\.docx$/i, ".pdf"));
   } catch (err) {
     res.status(404).json({ error: err.message });
   }
@@ -1302,10 +1351,10 @@ app.post("/api/brokers/:entityId/packs/:type/file", upload.single("file"), async
   }
 });
 
-app.get("/api/brokers/:entityId/packs/:type/file", (req, res) => {
+app.get("/api/brokers/:entityId/packs/:type/file", async (req, res) => {
   const pack = packTemplateFor(req.params.entityId, req.params.type);
   if (!pack?.preview_ref) return res.status(404).json({ error: "No due diligence pack uploaded" });
-  sendStoredPdf(res, pack.preview_ref, String(pack.file_name || "Due diligence pack.docx").replace(/\.docx$/i, ".pdf"));
+  await sendStoredPdf(req, res, pack.preview_ref, String(pack.file_name || "Due diligence pack.docx").replace(/\.docx$/i, ".pdf"));
 });
 
 app.delete("/api/brokers/:entityId/packs/:type", (req, res) => {
@@ -1323,10 +1372,10 @@ app.post("/api/brokers/:entityId/covers/:document/:type/:side", upload.single("f
   }
 });
 
-app.get("/api/brokers/:entityId/covers/:document/:type/:side/file", (req, res) => {
+app.get("/api/brokers/:entityId/covers/:document/:type/:side/file", async (req, res) => {
   const cover = coverRow(req.params.entityId, req.params.document, req.params.type, req.params.side);
   if (!cover?.preview_ref) return res.status(404).json({ error: "No cover uploaded" });
-  sendStoredPdf(res, cover.preview_ref, String(cover.file_name || "Cover.docx").replace(/\.docx$/i, ".pdf"));
+  await sendStoredPdf(req, res, cover.preview_ref, String(cover.file_name || "Cover.docx").replace(/\.docx$/i, ".pdf"));
 });
 
 app.delete("/api/brokers/:entityId/covers/:document/:type/:side", (req, res) => {
@@ -1362,12 +1411,15 @@ app.delete("/api/envelopes/:id/pack/files/:fileId", (req, res) => {
   }
 });
 
-app.get("/api/envelopes/:id/pack/files/:fileId", (req, res) => {
+app.get("/api/envelopes/:id/pack/files/:fileId", async (req, res) => {
   const file = readWordPackFile(req.params.id, req.params.fileId);
   if (!file) return res.status(404).json({ error: "File not found" });
-  sendStoredBytes(res, readBytes(file.storage_ref), {
+  const bytes = readBytes(file.storage_ref);
+  const filename = file.original_name || "file";
+  if (await sendShape(req, res, bytes, filename)) return;
+  sendStoredBytes(res, bytes, {
     contentType: storedMime(file.storage_ref),
-    filename: file.original_name || "file",
+    filename,
   });
 });
 
@@ -1452,11 +1504,11 @@ app.post("/api/appendices/:id/file", upload.single("file"), async (req, res) => 
   }
 });
 
-app.get("/api/appendices/:id/file", (req, res) => {
+app.get("/api/appendices/:id/file", async (req, res) => {
   const row = db.prepare("SELECT * FROM appendices WHERE id = ? AND is_active = 1").get(req.params.id);
   if (!row) return res.status(404).json({ error: "Not found" });
   try {
-    sendStoredPdf(res, row.storage_ref, fileNameFromRef(row.storage_ref));
+    await sendStoredPdf(req, res, row.storage_ref, fileNameFromRef(row.storage_ref));
   } catch (err) {
     res.status(404).json({ error: err.message });
   }

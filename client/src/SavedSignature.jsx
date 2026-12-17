@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import ConfirmDialog from "./ConfirmDialog.jsx";
 import SignaturePad from "./SignaturePad.jsx";
@@ -10,22 +10,30 @@ export default function SavedSignature({ partyId, signerName, signature, onSaved
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [pendingDelete, setPendingDelete] = useState(false);
+  const savedUpload = useRef("");
   const showPad = editing || !signature;
 
-  async function save() {
+  async function save(next = draft) {
     setBusy(true);
     setError("");
     try {
-      const saved = await api.savePartySignature(partyId, draft);
+      const saved = await api.savePartySignature(partyId, next);
       setEditing(false);
       setDraft(null);
       onSaved?.(saved);
     } catch (err) {
+      if (next?.method === "uploaded") savedUpload.current = "";
       setError(err.message);
     } finally {
       setBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (draft?.method !== "uploaded" || !draft.dataUrl || savedUpload.current === draft.dataUrl) return;
+    savedUpload.current = draft.dataUrl;
+    save(draft);
+  }, [draft]);
 
   return (
     <div className="sig-stack">
@@ -33,7 +41,7 @@ export default function SavedSignature({ partyId, signerName, signature, onSaved
         <>
           <SignaturePad key={signerName} modes={["typed", "uploaded"]} defaultName={signerName} onChange={setDraft} />
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-            <button type="button" className="btn" disabled={!draft || busy} onClick={save}>
+            <button type="button" className="btn" disabled={!draft?.dataUrl || busy} onClick={() => save()}>
               {busy ? "Saving…" : "Save signature"}
             </button>
             {signature ? (

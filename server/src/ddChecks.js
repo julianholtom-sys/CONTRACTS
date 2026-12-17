@@ -117,16 +117,21 @@ function policyCheck(policy, packDay, holder = "") {
   if (policy.key === "el" && policy.cover != null && policy.cover < EL_MINIMUM_COVER) {
     reasons.push(`cover under ${pounds(EL_MINIMUM_COVER)}`);
   }
-  if (policy.expiresOn) {
+  if (!policy.continuous && policy.expiresOn) {
     const days = daysBetween(packDay, policy.expiresOn);
     if (days < 0) reasons.push("expired");
     else if (policy.key === "el" && days <= 30) reasons.push("expires within 30 days");
   }
-  const complete = policy.insurer && policy.policyNumber && policy.cover != null && policy.expiresOn;
+  const period = policy.continuous
+    ? `continuous from ${policy.startedOn ? ukDate(policy.startedOn) : "the start date"}`
+    : policy.expiresOn
+      ? `expires ${ukDate(policy.expiresOn)}`
+      : "";
+  const complete = policy.insurer && policy.policyNumber && policy.cover != null && (policy.expiresOn || policy.continuous);
   const details = complete
     ? `${holder ? `added to ${holder}’s policy, ` : ""}${policy.insurer}, policy ${policy.policyNumber}, cover ${pounds(policy.cover)}${
         holder ? " (shared limit)" : ""
-      }, expires ${ukDate(policy.expiresOn)}`
+      }${period ? `, ${period}` : ""}`
     : "details not entered";
   return {
     key: policy.key,

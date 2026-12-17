@@ -5,6 +5,7 @@ import { emptyParty } from "../PartyFields.jsx";
 import ConfirmDialog from "../ConfirmDialog.jsx";
 import SaveProgressBar from "../SaveProgressBar.jsx";
 import SavedSignature from "../SavedSignature.jsx";
+import FileThumb from "../FileThumb.jsx";
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "../ui.jsx";
 
 const COPY = {
@@ -233,6 +234,19 @@ function PartyEditor({ kind, copy, id }) {
     }
   }
 
+  async function onReplaceUpload(existingId, key, file) {
+    setBusy(existingId);
+    setError("");
+    try {
+      await api.deletePartyFile(record.id, existingId);
+      setRecord(await api.uploadPartyFile(record.id, key, file));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function onRemoveFile(file) {
     setBusy(file.id);
     setError("");
@@ -403,18 +417,31 @@ function PartyEditor({ kind, copy, id }) {
               {busy === "fetch" ? "Fetching…" : "Fetch from Companies House"}
             </button>
             {record.companiesHouseFiles?.length ? (
-              <ul className="audit-list">
-                {record.companiesHouseFiles.map((file) => (
-                  <li key={file.id}>
-                    <strong>{file.label}</strong>
-                    <a href={api.partyFileUrl(record.id, file.id)} target="_blank" rel="noreferrer">
-                      Open
-                    </a>{" "}
-                    <button type="button" className="link-button" disabled={Boolean(busy)} onClick={() => setRemoving(file)}>
-                      Delete
-                    </button>
-                  </li>
-                ))}
+              <ul className="asset-library fetched-files">
+                {record.companiesHouseFiles.map((file) => {
+                  const href = api.partyFileUrl(record.id, file.id);
+                  return (
+                    <li key={file.id}>
+                      <FileThumb
+                        src={href}
+                        mime={file.mime}
+                        name={file.original_name}
+                        title={`${file.label} preview`}
+                      />
+                      <strong>{file.label}</strong>
+                      <div className="asset-library-actions">
+                        <button
+                          type="button"
+                          className="btn danger"
+                          disabled={Boolean(busy)}
+                          onClick={() => setRemoving(file)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             ) : null}
           </section>
@@ -423,9 +450,11 @@ function PartyEditor({ kind, copy, id }) {
             {record.uploads.map((item) => (
               <UploadRow
                 key={item.key}
+                partyId={record.id}
                 item={item}
                 disabled={Boolean(busy)}
                 onUpload={onUpload}
+                onReplace={onReplaceUpload}
                 onRemove={setRemoving}
               />
             ))}
@@ -435,7 +464,15 @@ function PartyEditor({ kind, copy, id }) {
               <h2>On a 4-way</h2>
               <p className="muted">From this contractor’s Employers’ Liability policy.</p>
               {record.fourWayUploads.map((item) => (
-                <UploadRow key={item.key} item={item} disabled={Boolean(busy)} onUpload={onUpload} onRemove={setRemoving} />
+                <UploadRow
+                  key={item.key}
+                  partyId={record.id}
+                  item={item}
+                  disabled={Boolean(busy)}
+                  onUpload={onUpload}
+                  onReplace={onReplaceUpload}
+                  onRemove={setRemoving}
+                />
               ))}
             </section>
           ) : null}
@@ -443,8 +480,9 @@ function PartyEditor({ kind, copy, id }) {
           <section className="panel form-grid" style={{ marginTop: "1rem" }}>
             <h2>Signing</h2>
             <p className="muted">
-              Applied to each contract for {record.signer_name} when it is sent, dated that day. The director ID is
-              bound into the signed contract, not the pack.
+              Applied to each contract for {record.signer_name} when it is sent, dated that day. An uploaded image is
+              kept as soon as you choose it. A typed signature is kept when you press Save signature. The director ID
+              is bound into the signed contract, not the pack.
             </p>
             <SavedSignature
               partyId={record.id}
@@ -453,7 +491,15 @@ function PartyEditor({ kind, copy, id }) {
               onSaved={setRecord}
             />
             {record.signingUploads.map((item) => (
-              <UploadRow key={item.key} item={item} disabled={Boolean(busy)} onUpload={onUpload} onRemove={setRemoving} />
+              <UploadRow
+                key={item.key}
+                partyId={record.id}
+                item={item}
+                disabled={Boolean(busy)}
+                onUpload={onUpload}
+                onReplace={onReplaceUpload}
+                onRemove={setRemoving}
+              />
             ))}
           </section>
         </>
@@ -462,7 +508,11 @@ function PartyEditor({ kind, copy, id }) {
       {removing ? (
         <ConfirmDialog
           title="Are you sure?"
-          message={`Delete ${removing.original_name || removing.label || "this file"}?`}
+          message={`Delete ${
+            removing.source === "companies_house"
+              ? removing.label || "this file"
+              : removing.original_name || removing.label || "this file"
+          }?`}
           confirmLabel="Yes, delete"
           busy={busy === removing.id}
           busyLabel="Deleting…"
@@ -494,53 +544,84 @@ function PartyEditor({ kind, copy, id }) {
   );
 }
 
-function UploadRow({ item, disabled, onUpload, onRemove }) {
-  const held = item.many ? item.files?.length : item.file;
+function UploadRow({ partyId, item, disabled, onUpload, onReplace, onRemove }) {
+  const replaceRef = useRef(null);
+  const replaceId = useRef("");
+  const files = item.many ? item.files || [] : item.file ? [item.file] : [];
+  const held = files.length;
   const done = item.many ? item.complete : Boolean(item.file);
+
+  function pickReplacement(file) {
+    replaceId.current = file.id;
+    replaceRef.current?.click();
+  }
+
   return (
     <div>
       <strong>
         {item.label}{" "}
         <span className={`badge ${done ? "completed" : "draft"}`}>{done ? "on file" : "needed"}</span>
       </strong>
-      {item.many ? (
-        <p className="muted">One file can hold every policy. Separate files can be added too.</p>
-      ) : null}
-      {item.many
-        ? (item.files || []).map((file) => (
-            <p key={file.id} className="meta">
-              {file.original_name}
-              {file.finding ? ` — ${file.finding}` : ""}{" "}
-              <button type="button" className="link-button" disabled={disabled} onClick={() => onRemove(file)}>
+      {item.many ? <p className="muted">One file can hold every policy.</p> : null}
+      {files.map((file) => (
+        <div key={file.id} className="upload-file">
+          <FileThumb
+            src={api.partyFileUrl(partyId, file.id)}
+            mime={file.mime}
+            name={file.original_name}
+            title={file.original_name || item.label}
+          />
+          <p className="meta">
+            {file.original_name}
+            {file.finding ? ` — ${file.finding}` : ""}
+          </p>
+          {onRemove ? (
+            <div className="asset-library-actions">
+              <button type="button" className="btn secondary" disabled={disabled} onClick={() => pickReplacement(file)}>
+                Replace
+              </button>
+              <button type="button" className="btn danger" disabled={disabled} onClick={() => onRemove(file)}>
                 Delete
               </button>
-            </p>
-          ))
-        : item.file ? (
-            <p className="meta">
-              {item.file.original_name}{" "}
-              {onRemove ? (
-                <button type="button" className="link-button" disabled={disabled} onClick={() => onRemove(item.file)}>
-                  Delete
-                </button>
-              ) : null}
-            </p>
+            </div>
           ) : null}
+        </div>
+      ))}
       {item.statement ? <p className="meta">{item.statement}</p> : null}
-      <label className="muted">
-        {item.many ? "Add a file" : held ? "Replace" : "Upload"}
+      {held ? (
         <input
+          ref={replaceRef}
+          className="file-slot-input"
           type="file"
           accept=".pdf,.png,.jpg,.jpeg"
-          aria-label={`${item.many ? "Add" : held ? "Replace" : "Upload"} ${item.label}`}
+          aria-hidden="true"
+          tabIndex={-1}
           disabled={disabled}
           onChange={(e) => {
-            const file = e.target.files?.[0];
+            const picked = e.target.files?.[0];
+            const existingId = replaceId.current;
             e.target.value = "";
-            if (file) onUpload(item.key, file);
+            if (!picked) return;
+            if (item.many) onReplace?.(existingId, item.key, picked);
+            else onUpload(item.key, picked);
           }}
         />
-      </label>
+      ) : (
+        <label className="muted">
+          Upload
+          <input
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg"
+            aria-label={`Upload ${item.label}`}
+            disabled={disabled}
+            onChange={(e) => {
+              const picked = e.target.files?.[0];
+              e.target.value = "";
+              if (picked) onUpload(item.key, picked);
+            }}
+          />
+        </label>
+      )}
     </div>
   );
 }
@@ -558,74 +639,56 @@ function formFrom(data) {
 }
 
 function detailsFrom(record) {
-  return {
-    payeReference: record.paye_reference || "",
-    insurance: Object.fromEntries(
-      (record.insurance || []).map((policy) => [
-        policy.key,
-        {
-          insurer: policy.insurer,
-          policyNumber: policy.policyNumber,
-          cover: policy.cover == null ? "" : String(policy.cover),
-          expiresOn: policy.expiresOn,
-        },
-      ])
-    ),
-  };
+  return { payeReference: record.paye_reference || "" };
+}
+
+function ukDate(iso) {
+  const match = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : "";
+}
+
+function policyLine(policy) {
+  const bits = [];
+  if (policy.insurer) bits.push(policy.insurer);
+  if (policy.policyNumber) bits.push(`policy ${policy.policyNumber}`);
+  if (policy.cover != null) bits.push(`£${Number(policy.cover).toLocaleString("en-GB")}`);
+  if (policy.continuous) bits.push(policy.startedOn ? `continuous from ${ukDate(policy.startedOn)}` : "continuous until cancelled");
+  else if (policy.expiresOn) bits.push(`expires ${ukDate(policy.expiresOn)}`);
+  return bits.join(", ");
 }
 
 function PayeInsurance({ record, value: form, onChange }) {
-  const setPolicy = (key, field) => (e) =>
-    onChange({
-      ...form,
-      insurance: { ...form.insurance, [key]: { ...form.insurance[key], [field]: e.target.value } },
-    });
-
+  const policies = (record.insurance || []).filter((policy) => policyLine(policy));
   return (
     <section className="panel form-grid" style={{ marginTop: "1rem" }}>
       <h2>{record.insurance?.length ? "PAYE and insurance" : "PAYE reference"}</h2>
-      <label>
-        PAYE reference
-        <input
-          value={form.payeReference}
-          onChange={(e) => onChange({ ...form, payeReference: e.target.value })}
-          placeholder="123/AB45678"
-        />
-      </label>
-      <p className="muted">Needed when this company employs the workers.</p>
-      {(record.insurance || []).map((policy) => {
-        const value = form.insurance[policy.key] || {};
-        return (
-          <div key={policy.key}>
-            <strong>{policy.label}</strong>
-            <div className="signer-row">
-              <label>
-                Insurer
-                <input value={value.insurer || ""} onChange={setPolicy(policy.key, "insurer")} />
-              </label>
-              <label>
-                Policy number
-                <input value={value.policyNumber || ""} onChange={setPolicy(policy.key, "policyNumber")} />
-              </label>
-            </div>
-            <div className="signer-row">
-              <label>
-                Cover (£)
-                <input
-                  inputMode="numeric"
-                  value={value.cover || ""}
-                  onChange={setPolicy(policy.key, "cover")}
-                  placeholder={policy.key === "el" ? "5000000" : ""}
-                />
-              </label>
-              <label>
-                Expiry
-                <input type="date" value={value.expiresOn || ""} onChange={setPolicy(policy.key, "expiresOn")} />
-              </label>
-            </div>
-          </div>
-        );
-      })}
+      {record.paye_reference ? (
+        <p>
+          <strong>PAYE reference</strong> {record.paye_reference}
+        </p>
+      ) : (
+        <label>
+          PAYE reference
+          <input
+            value={form.payeReference}
+            onChange={(e) => onChange({ ...form, payeReference: e.target.value })}
+            placeholder="123/AB45678"
+          />
+        </label>
+      )}
+      <p className="muted">
+        {record.paye_reference
+          ? "Read from the insurance file. This is the HMRC employer reference."
+          : "The HMRC employer reference. It is filled from the insurance file when that file includes it."}
+      </p>
+      {policies.map((policy) => (
+        <p key={policy.key}>
+          <strong>{policy.label}</strong> {policyLine(policy)}
+        </p>
+      ))}
+      {record.insurance?.length ? (
+        <p className="muted">Read from the insurance file. These fill the due diligence pack and the contract.</p>
+      ) : null}
     </section>
   );
 }

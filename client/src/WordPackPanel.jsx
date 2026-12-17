@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "./api.js";
 import ConfirmDialog from "./ConfirmDialog.jsx";
+import FileThumb from "./FileThumb.jsx";
 import SaveProgressBar from "./SaveProgressBar.jsx";
 
 const ROW_NAMES = { directors: "Director", pscs: "PSC", paye_schemes: "PAYE scheme" };
@@ -82,6 +83,11 @@ export default function WordPackPanel({ envelopeId, pack, busy, run }) {
     onChange: (value) => setValue(key, value),
     files: pack.files[key] || [],
     onUpload: (file) => run(`pack-file-${key}`, () => api.uploadWordPackFile(envelopeId, key, file)),
+    onReplace: (existing, file) =>
+      run(`pack-file-${existing.id}`, async () => {
+        await api.deleteWordPackFile(envelopeId, existing.id);
+        await api.uploadWordPackFile(envelopeId, key, file);
+      }),
     onRemove: (file) =>
       setPending({
         kind: "file",
@@ -408,7 +414,7 @@ export default function WordPackPanel({ envelopeId, pack, busy, run }) {
   );
 }
 
-function PackField({ field, label, wide, value, onChange, disabled, files, onUpload, onRemove, envelopeId, fromRecords }) {
+function PackField({ field, label, wide, value, onChange, disabled, files, onUpload, onReplace, onRemove, envelopeId, fromRecords }) {
   const className = wide ? "pack-wide" : undefined;
   if (isFile(field)) {
     return (
@@ -418,6 +424,7 @@ function PackField({ field, label, wide, value, onChange, disabled, files, onUpl
         files={files}
         disabled={disabled}
         onUpload={onUpload}
+        onReplace={onReplace}
         onRemove={onRemove}
         envelopeId={envelopeId}
       />
@@ -488,47 +495,67 @@ function PackField({ field, label, wide, value, onChange, disabled, files, onUpl
   );
 }
 
-function PackFiles({ className, label, files, disabled, onUpload, onRemove, envelopeId }) {
+function PackFiles({ className, label, files, disabled, onUpload, onReplace, onRemove, envelopeId }) {
   const inputRef = useRef(null);
+  const replaceRef = useRef(null);
+  const replaceFile = useRef(null);
   const own = files.filter((file) => file.source === "pack");
   return (
     <div className={`pack-files${className ? ` ${className}` : ""}`}>
       <span className="pack-files-label">{label}</span>
       {files.map((file) =>
         file.source === "record" ? (
-          <p key={file.id} className="meta">
-            <a href={api.partyFileUrl(file.party_id, file.id)} target="_blank" rel="noreferrer">
-              {file.label || file.original_name}
-            </a>{" "}
-            · on the contractor’s record
-          </p>
+          <div key={file.id} className="upload-file">
+            <FileThumb
+              src={api.partyFileUrl(file.party_id, file.id)}
+              mime={file.mime}
+              name={file.original_name}
+              title={file.label || file.original_name}
+            />
+            <p className="meta">{file.label || file.original_name} · on the contractor’s record</p>
+          </div>
         ) : (
-          <p key={file.id} className="meta">
-            <a href={api.wordPackFileUrl(envelopeId, file.id)} target="_blank" rel="noreferrer">
-              {file.original_name}
-            </a>
+          <div key={file.id} className="upload-file">
+            <FileThumb
+              src={api.wordPackFileUrl(envelopeId, file.id)}
+              mime={file.mime}
+              name={file.original_name}
+              title={file.original_name}
+            />
+            <p className="meta">{file.original_name}</p>
             {disabled ? null : (
-              <>
-                {" "}
-                <button type="button" className="link-button" onClick={() => onRemove(file)}>
-                  Remove
+              <div className="asset-library-actions">
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={() => {
+                    replaceFile.current = file;
+                    replaceRef.current?.click();
+                  }}
+                >
+                  Replace
                 </button>
-              </>
+                <button type="button" className="btn danger" onClick={() => onRemove(file)}>
+                  Delete
+                </button>
+              </div>
             )}
-          </p>
+          </div>
         )
       )}
       {files.length ? null : <p className="muted">Nothing attached.</p>}
-      {disabled ? null : (
+      {disabled || files.length ? null : (
         <>
           <button type="button" className="btn secondary" onClick={() => inputRef.current?.click()}>
-            {own.length ? "Add another" : files.length ? "Upload instead" : "Upload"}
+            Upload
           </button>
           <input
             ref={inputRef}
             className="file-slot-input"
             type="file"
             accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+            aria-hidden="true"
+            tabIndex={-1}
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
@@ -536,6 +563,22 @@ function PackFiles({ className, label, files, disabled, onUpload, onRemove, enve
             }}
           />
         </>
+      )}
+      {disabled || !own.length ? null : (
+        <input
+          ref={replaceRef}
+          className="file-slot-input"
+          type="file"
+          accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={(e) => {
+            const picked = e.target.files?.[0];
+            const existing = replaceFile.current;
+            e.target.value = "";
+            if (picked && existing) onReplace?.(existing, picked);
+          }}
+        />
       )}
     </div>
   );

@@ -49,7 +49,55 @@ function transportFromConfig(smtp) {
     port: smtp.port,
     secure: smtp.secure,
     auth: { user: smtp.user, pass: smtp.pass },
+    connectionTimeout: 12000,
+    greetingTimeout: 12000,
+    socketTimeout: 20000,
   });
+}
+
+function missingMailboxMessage(entity = {}) {
+  const host = String(entity.smtp_host || process.env.SMTP_HOST || "").trim();
+  const user = String(entity.smtp_user || process.env.SMTP_USER || "").trim();
+  const pass = String(entity.smtp_pass || process.env.SMTP_PASS || "").trim();
+  if (!host) return "Enter the SMTP host, then test again.";
+  if (!user) return "Enter the mailbox username, then test again.";
+  if (!pass) {
+    return "Enter the mailbox password, then test again. A password already saved is used when this box is left blank.";
+  }
+  return "Enter the mailbox host, username, and password, then test again.";
+}
+
+function explainMailboxFailure(err) {
+  const code = String(err?.code || "");
+  const responseCode = Number(err?.responseCode || 0);
+  const text = `${err?.response || ""} ${err?.message || ""}`;
+  if (
+    code === "EAUTH" ||
+    responseCode === 535 ||
+    responseCode === 534 ||
+    /invalid login|authentication failed|username and password not accepted/i.test(text)
+  ) {
+    return "The mail server refused the username or password.";
+  }
+  if (code === "ENOTFOUND" || code === "EAI_AGAIN") {
+    return "The SMTP host could not be found. Check the host name.";
+  }
+  if (code === "ECONNREFUSED") {
+    return "The mail server refused the connection. Check the host and port.";
+  }
+  if (
+    code === "ETIMEDOUT" ||
+    code === "ESOCKET" ||
+    code === "ECONNECTION" ||
+    code === "ECONNRESET" ||
+    /timeout/i.test(text)
+  ) {
+    return "The mail server did not answer in time. Check the host and port.";
+  }
+  if (code === "ETLS" || /certificate|ssl|tls/i.test(text)) {
+    return "The secure connection to the mail server failed. Port 465 is a secure connection. Port 587 is a normal connection.";
+  }
+  return "The mailbox connection failed. Check the host, port, username, and password.";
 }
 
 /** Settings typed on the form, without pointing a saved password at a different server. */
@@ -73,13 +121,15 @@ export function mergeSmtp(entity = {}, overrides = {}) {
 export async function verifySmtp(entity = {}, overrides = {}) {
   const merged = mergeSmtp(entity, overrides);
   const smtp = smtpConfig(merged);
-  if (!smtp) {
-    throw new Error(
-      "Enter mailbox email, SMTP host, username, and password (App Password for Gmail) first."
-    );
-  }
+  if (!smtp) throw new Error(missingMailboxMessage(merged));
   const transport = transportFromConfig(smtp);
-  await transport.verify();
+  try {
+    await transport.verify();
+  } catch (err) {
+    throw new Error(explainMailboxFailure(err));
+  } finally {
+    transport.close();
+  }
   return { ok: true, host: smtp.host, port: smtp.port, user: smtp.user, from: smtp.from };
 }
 

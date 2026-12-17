@@ -3,8 +3,8 @@ import { FOUR_WAY_UPLOADS, INSURANCE_POLICIES, PARTY_LABELS, PARTY_UPLOADS, SIGN
 import { dropSignatureIfSignerChanged, signatureView } from "./savedSignatures.js";
 import { downloadFiling, fetchCompanyRecord, filingLabel, normaliseCompanyNumber } from "./companiesHouse.js";
 import { screenNames } from "./sanctions.js";
-import { removeBytes, writeBytes } from "./storage.js";
-import { fileFinding, insuranceStatement, readInsurancePdf } from "./insuranceReading.js";
+import { readBytes, removeBytes, writeBytes } from "./storage.js";
+import { fileFinding, insuranceStatement, mergeInsuranceReadings, readInsurancePdf } from "./insuranceReading.js";
 
 function roleLabel(role) {
   return role === "authorised_signatory" ? "Authorised signatory" : "Director";
@@ -190,38 +190,77 @@ export function insuranceFor(row) {
     policyNumber: saved[key]?.policyNumber || "",
     cover: Number.isFinite(saved[key]?.cover) ? saved[key].cover : null,
     expiresOn: saved[key]?.expiresOn || "",
+    continuous: Boolean(saved[key]?.continuous),
+    startedOn: saved[key]?.startedOn || "",
   }));
 }
 
-const policyComplete = (policy) => Boolean(policy.insurer && policy.policyNumber && policy.cover != null && policy.expiresOn);
+const policyComplete = (policy) =>
+  Boolean(policy.insurer && policy.policyNumber && policy.cover != null && (policy.expiresOn || policy.continuous));
 
 /** The PAYE reference and the insurance details, saved apart from the company and signatory. */
 export function savePartyDetails(partyId, input = {}) {
   const party = partyRow(partyId);
   if (!party || (party.kind !== "contractor" && party.kind !== "supplier")) throw new Error("Company record not found");
-  const paye = String(input.payeReference ?? party.paye_reference ?? "").replace(/\s+/g, "").toUpperCase();
-  if (paye && !/^\d{3}\/[A-Z0-9]{1,10}$/.test(paye)) throw new Error("PAYE reference should look like 123/AB45678");
-  const saved = parseJson(party.insurance_json, {}) || {};
+  const typed = String(input.payeReference ?? "").replace(/\s+/g, "").toUpperCase();
+  if (typed && !/^\d{3}\/[A-Z0-9]{1,10}$/.test(typed)) throw new Error("PAYE reference should look like 123/AB45678");
+  const paye = typed || party.paye_reference || "";
+  db.prepare("UPDATE directory_parties SET paye_reference = ? WHERE id = ?").run(paye, partyId);
+  return getPartyRecord(partyId);
+}
+
+const emptyPolicy = () => ({
+  insurer: "",
+  policyNumber: "",
+  cover: null,
+  expiresOn: "",
+  continuous: false,
+  startedOn: "",
+});
+
+/** Reads insurer, policy number, cover, period and any HMRC reference from the insurance files. */
+export async function refreshInsuranceDetails(partyId) {
+  const party = partyRow(partyId);
+  if (!party || party.kind !== "contractor") return;
+  const files = db
+    .prepare(
+      "SELECT * FROM party_files WHERE party_id = ? AND source = 'upload' AND requirement_key = 'insurance_certificates' ORDER BY created_at"
+    )
+    .all(partyId);
+  if (!files.length) return;
+  const readings = [];
+  for (const file of files) {
+    let reading = storedReading(file);
+    if (!reading?.policies && file.mime === "application/pdf") {
+      try {
+        reading = await readInsurancePdf(readBytes(file.storage_ref));
+        db.prepare("UPDATE party_files SET reading_json = ? WHERE id = ?").run(JSON.stringify(reading), file.id);
+      } catch {
+        reading = { readable: false, parts: {}, policies: {}, payeReference: "" };
+      }
+    }
+    if (reading) readings.push(reading);
+  }
+  const merged = mergeInsuranceReadings(readings);
   const insurance = {};
-  for (const [key, label] of INSURANCE_POLICIES[party.kind] || []) {
-    const entry = (input.insurance ? input.insurance[key] : saved[key]) || {};
-    const coverText = String(entry.cover ?? "").replace(/[£,\s]/g, "");
-    if (coverText && !/^\d+$/.test(coverText)) throw new Error(`${label} cover should be an amount in pounds`);
-    const expiresOn = String(entry.expiresOn || "").trim();
-    if (expiresOn && !/^\d{4}-\d{2}-\d{2}$/.test(expiresOn)) throw new Error(`${label} expiry must be a calendar date`);
+  for (const [key] of INSURANCE_POLICIES.contractor) {
+    const found = merged.policies[key] || emptyPolicy();
     insurance[key] = {
-      insurer: String(entry.insurer || "").trim().slice(0, 120),
-      policyNumber: String(entry.policyNumber || "").trim().slice(0, 60),
-      cover: coverText ? Number(coverText) : null,
-      expiresOn,
+      insurer: String(found.insurer || "").slice(0, 120),
+      policyNumber: String(found.policyNumber || "").slice(0, 60),
+      cover: Number.isFinite(found.cover) ? found.cover : null,
+      expiresOn: found.continuous ? "" : found.expiresOn || "",
+      continuous: Boolean(found.continuous),
+      startedOn: found.startedOn || "",
     };
   }
-  db.prepare("UPDATE directory_parties SET paye_reference = ?, insurance_json = ? WHERE id = ?").run(
-    paye,
-    JSON.stringify(insurance),
-    partyId
-  );
-  return getPartyRecord(partyId);
+  const next = JSON.stringify(insurance);
+  if (next !== (party.insurance_json || "")) {
+    db.prepare("UPDATE directory_parties SET insurance_json = ? WHERE id = ?").run(next, partyId);
+  }
+  if (merged.payeReference && merged.payeReference !== party.paye_reference) {
+    db.prepare("UPDATE directory_parties SET paye_reference = ? WHERE id = ?").run(merged.payeReference, partyId);
+  }
 }
 
 function safeCount(json) {
@@ -442,14 +481,29 @@ export async function savePartyUpload(partyId, requirementKey, file) {
     now(),
     reading ? JSON.stringify(reading) : null
   );
+  if (adding) await refreshInsuranceDetails(partyId);
   return getPartyRecord(partyId);
 }
 
-export function deletePartyUpload(partyId, fileId) {
+export async function deletePartyUpload(partyId, fileId) {
   const file = db.prepare("SELECT * FROM party_files WHERE id = ? AND party_id = ?").get(fileId, partyId);
   if (!file) throw new Error("File not found");
   removeStored(file);
   db.prepare("DELETE FROM party_files WHERE id = ?").run(fileId);
+  if (file.requirement_key === "insurance_certificates") {
+    const left = db
+      .prepare(
+        "SELECT id FROM party_files WHERE party_id = ? AND source = 'upload' AND requirement_key = 'insurance_certificates'"
+      )
+      .all(partyId);
+    if (!left.length) {
+      const cleared = {};
+      for (const [key] of INSURANCE_POLICIES.contractor) cleared[key] = emptyPolicy();
+      db.prepare("UPDATE directory_parties SET insurance_json = ? WHERE id = ?").run(JSON.stringify(cleared), partyId);
+    } else {
+      await refreshInsuranceDetails(partyId);
+    }
+  }
   return getPartyRecord(partyId);
 }
 
@@ -568,7 +622,7 @@ export function packSources(envelopeId) {
     const employerRole = envelope?.party_shape === "four" ? "spv" : "supplier";
     if (roleKey === employerRole && !record.paye_reference) missing.push(`${label}: PAYE reference`);
     for (const policy of insurance.filter((item) => !policyComplete(item))) {
-      missing.push(`${label}: ${policy.label} insurer, policy number, cover and expiry`);
+      missing.push(`${label}: ${policy.label} insurer, policy number, cover and period`);
     }
     const files = filesFor(record.id);
     for (const file of files.filter((item) => item.source === "companies_house")) {

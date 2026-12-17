@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import GmailSignatureEditor from "../GmailSignatureEditor.jsx";
 import {
@@ -36,6 +36,9 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [mailResult, setMailResult] = useState(null);
+  const mailResultRef = useRef(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -113,24 +116,35 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
   }
 
   async function onTest() {
-    setBusy(true);
+    setTesting(true);
     setError("");
     setNotice("");
+    setMailResult(null);
     try {
-      await api.testComplianceMail({
+      const result = await api.testComplianceMail({
         smtp_host: form.smtp_host,
         smtp_port: form.smtp_port,
         smtp_user: form.smtp_user,
         smtp_pass: form.smtp_pass,
         from_address: form.from_address,
       });
-      setNotice("Mailbox connection succeeded");
+      setMailResult({
+        ok: true,
+        text: `Connected to ${result.host} on port ${result.port}.`,
+      });
     } catch (err) {
-      setError(err.message);
+      setMailResult({
+        ok: false,
+        text: err.message || "The mailbox connection failed.",
+      });
     } finally {
-      setBusy(false);
+      setTesting(false);
     }
   }
+
+  useEffect(() => {
+    if (mailResult) mailResultRef.current?.scrollIntoView({ block: "nearest" });
+  }, [mailResult]);
 
   if (!ready && !error) return <LoadingState>Loading the compliance company…</LoadingState>;
 
@@ -300,22 +314,22 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
             type="password"
             value={form.smtp_pass}
             onChange={(e) => setField("smtp_pass", e.target.value)}
-            placeholder={form.smtp_configured ? "Saved — enter a new one to replace it" : "App password"}
+            placeholder={form.smtp_configured ? "Saved — enter a new one to replace it" : "Mailbox password"}
           />
         </label>
         {notice ? <p className="verify-ok">{notice}</p> : null}
         <div className="toolbar">
-          <button className="btn" type="submit" disabled={busy}>
+          <button className="btn" type="submit" disabled={busy || testing}>
             {busy ? "Saving…" : adding ? "Add compliance company" : "Save changes"}
           </button>
-          <button className="btn secondary" type="button" onClick={onTest} disabled={busy}>
-            Test mailbox connection
+          <button className="btn secondary" type="button" onClick={onTest} disabled={busy || testing}>
+            {testing ? "Testing…" : "Test mailbox connection"}
           </button>
           {adding ? (
             <button
               className="btn secondary"
               type="button"
-              disabled={busy}
+              disabled={busy || testing}
               onClick={() => {
                 setAdding(false);
                 setForm(empty);
@@ -325,11 +339,20 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
               Cancel
             </button>
           ) : (
-            <button className="btn danger" type="button" disabled={busy} onClick={() => setPendingRemove(true)}>
+            <button className="btn danger" type="button" disabled={busy || testing} onClick={() => setPendingRemove(true)}>
               Remove
             </button>
           )}
         </div>
+        {mailResult ? (
+          <p
+            ref={mailResultRef}
+            className={mailResult.ok ? "mail-result ok" : "mail-result bad"}
+            role={mailResult.ok ? "status" : "alert"}
+          >
+            {mailResult.text}
+          </p>
+        ) : null}
       </form>
       ) : null}
       {pendingRemove ? (

@@ -62,11 +62,20 @@ export default function Companies() {
             className="envelope-row"
             style={{ animationDelay: `${Math.min(i, 8) * 0.04}s` }}
           >
-            <Link to={`/brokers/${company.id}`} className="envelope-row-main">
-              <h3>{company.display_name}</h3>
-              <div className="meta">
-                {company.legal_name} · {company.company_number}
-              </div>
+            <Link to={`/brokers/${company.id}`} className="envelope-row-main broker-identity">
+              <span className="broker-mark">
+                {company.logo_id ? (
+                  <img src={api.entityAssetUrl(company.id, company.logo_id)} alt="" />
+                ) : (
+                  <span>{(company.display_name || "?").trim().slice(0, 1)}</span>
+                )}
+              </span>
+              <span className="broker-identity-text">
+                <h3>{company.display_name}</h3>
+                <div className="meta">
+                  {company.legal_name} · {company.company_number}
+                </div>
+              </span>
             </Link>
             <div className="envelope-row-actions">
               <button

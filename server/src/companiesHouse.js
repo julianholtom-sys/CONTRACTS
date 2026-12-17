@@ -1,3 +1,5 @@
+import { PDFDocument } from "pdf-lib";
+
 const CH = "https://find-and-update.company-information.service.gov.uk";
 
 const FILING_KEYS = {
@@ -280,6 +282,16 @@ export async function lookupCompany(companyNumber) {
   };
 }
 
+/** The first page is the certificate or notice. The rest of a filing is the application and articles. */
+export async function firstPagePdf(bytes) {
+  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  if (src.getPageCount() <= 1) return Buffer.from(bytes);
+  const out = await PDFDocument.create();
+  const [page] = await out.copyPages(src, [0]);
+  out.addPage(page);
+  return Buffer.from(await out.save());
+}
+
 export async function downloadFiling(url) {
   const response = await fetch(url, {
     headers: {
@@ -293,5 +305,5 @@ export async function downloadFiling(url) {
   if (bytes.slice(0, 5).toString() !== "%PDF-") {
     throw new Error("Companies House did not return a PDF for that filing");
   }
-  return bytes;
+  return firstPagePdf(bytes);
 }

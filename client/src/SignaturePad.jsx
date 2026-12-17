@@ -122,7 +122,10 @@ export default function SignaturePad({ onChange, defaultName = "", modes = MODES
     let live = true;
     const font = SIGNATURE_FONTS[fontIndex];
     typedSignature(text, font).then((dataUrl) => {
-      if (live) setTyped(dataUrl ? { dataUrl, method: "typed", text } : null);
+      if (!live) return;
+      const next = dataUrl ? { dataUrl, method: "typed", text } : null;
+      setTyped(next);
+      if (mode === "typed") onChange?.(next);
     });
     return () => {
       live = false;
@@ -133,7 +136,9 @@ export default function SignaturePad({ onChange, defaultName = "", modes = MODES
     setUploadError("");
     setReading(true);
     try {
-      setUploaded({ dataUrl: await imageFileSignature(file), method: "uploaded" });
+      const next = { dataUrl: await imageFileSignature(file), method: "uploaded" };
+      setUploaded(next);
+      onChange?.(next);
     } catch (err) {
       setUploaded(null);
       setUploadError(err.message);

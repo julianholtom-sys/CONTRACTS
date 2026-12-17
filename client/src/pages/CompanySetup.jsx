@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { emptyParty, PartyFields } from "../PartyFields.jsx";
 import ConfirmDialog from "../ConfirmDialog.jsx";
 import FileSlot from "../FileSlot.jsx";
+import FileThumb from "../FileThumb.jsx";
 import SavedSignature from "../SavedSignature.jsx";
 import BrokerContracts from "../BrokerContracts.jsx";
 import ComplianceCompany from "./ComplianceCompany.jsx";
@@ -22,14 +23,6 @@ const KIND_LABELS = {
   back_cover: "back cover",
   logo: "brand SVG",
 };
-
-function assetPreviewKind(asset) {
-  const mime = String(asset.mime || "").toLowerCase();
-  const name = String(asset.name || "").toLowerCase();
-  if (mime.startsWith("image/") || mime.includes("svg") || /\.(svg|png|jpe?g|gif|webp)$/.test(name)) return "image";
-  if (mime.includes("pdf") || name.endsWith(".pdf")) return "pdf";
-  return "file";
-}
 
 function formPayload(form) {
   return { ...form };
@@ -221,7 +214,7 @@ export default function CompanySetup() {
   }
 
   const activeAssets = (detail?.assets || []).filter(
-    (asset) => asset.is_active && asset.kind !== "email_header"
+    (asset) => asset.is_active && !["email_header", "front_cover", "back_cover"].includes(asset.kind)
   );
   const saveNote =
     saveState === "saving"
@@ -398,7 +391,7 @@ export default function CompanySetup() {
           <h2>Brand</h2>
           <p className="muted">
             The brand SVG is used on pages the app lays out. The front cover and back cover are set once for this
-            broker. Uploads and deletions save immediately.
+            broker, with the contracts and schedules. Uploads and deletions save immediately.
           </p>
           <div className="brand-slots">
             <FileSlot
@@ -428,28 +421,13 @@ export default function CompanySetup() {
             <ul className="asset-library">
               {activeAssets.map((asset) => {
                 const href = api.entityAssetUrl(id, asset.id);
-                const kind = assetPreviewKind(asset);
                 const label = KIND_LABELS[asset.kind] || asset.kind;
                 return (
                   <li key={asset.id}>
-                    <div className="asset-thumb">
-                      {kind === "image" ? (
-                        <img src={href} alt="" />
-                      ) : kind === "pdf" ? (
-                        <iframe
-                          title={`${label} preview`}
-                          src={`${href}#page=1&toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
-                        />
-                      ) : (
-                        <span>No preview</span>
-                      )}
-                    </div>
+                    <FileThumb src={href} mime={asset.mime} name={asset.name} title={`${label} preview`} />
                     <strong>{label}</strong>
                     <span className="meta">{asset.name}</span>
                     <div className="asset-library-actions">
-                      <a className="btn secondary" href={href} target="_blank" rel="noreferrer">
-                        Open
-                      </a>
                       <button
                         type="button"
                         className="btn danger"
