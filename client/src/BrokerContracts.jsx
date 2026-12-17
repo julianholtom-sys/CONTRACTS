@@ -73,7 +73,7 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
       <p className="muted">
         {selected
           ? `The ${selected.label} contract, its pack, and the schedules used on it.`
-          : "One PDF or Word file for each contract type, with that type’s own front cover and back cover. A Word contract is filled from the records for each contract. Schedules are ticked when a contract is created. Signing fields are found in each file."}
+          : "Upload the content for each contract type, with that type’s own front cover and back cover. The contract is filled from the records. Schedules are ticked when a contract is created. Signing fields are found in each file."}
       </p>
       {error ? <p className="error">{error}</p> : null}
       <div className="brand-slots template-slots">
@@ -114,7 +114,7 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
       <p className="muted">
         {selected
           ? `The ${selected.label} pack, filled on the contract, with its own front cover and back cover. Until one is uploaded, this type uses the app’s own pack.`
-          : "A Word pack for each contract type, filled on the contract, with that type’s own front cover and back cover. Until one is uploaded, that type uses the app’s own pack."}
+          : "Upload the content for each due diligence pack, with that type’s own front cover and back cover. Until content is uploaded, that type uses the app’s own pack."}
       </p>
       <div className="brand-slots template-slots">
         {packTypes.map((key) => {
@@ -128,9 +128,8 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
               mime="application/pdf"
               present={Boolean(pack)}
               previewUrl={pack ? api.brokerPackFileUrl(entityId, key) : ""}
-              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               busy={Boolean(busy)}
-              uploadLabel="Upload Word"
+              uploadLabel="Upload content"
               emptyText="Not uploaded. These contracts use the app’s own pack until it is."
               onUpload={(file) => run(`pack-${key}`, () => api.uploadBrokerPack(entityId, key, file))}
               onDelete={pack ? () => setPending({ pack: key, name: `${brokerName}’s ${type?.label || key} pack` }) : null}
@@ -186,7 +185,7 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
             <FilePickerButton
               className="btn"
               disabled={Boolean(busy) || !draft.name.trim() || !draftTypes.length}
-              label="Upload PDF"
+              label="Upload content"
               onFile={(file) =>
                 run("add-schedule", async () => {
                   await api.addSchedule(entityId, { name: draft.name, types: draftTypes, file });
@@ -256,9 +255,8 @@ function MasterSlot({ label, master, placeholder, fileUrl, busy, covers, onUploa
       mime="application/pdf"
       present={Boolean(master)}
       previewUrl={master ? fileUrl : ""}
-      accept=".pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
       busy={busy}
-      uploadLabel="Upload PDF or Word"
+      uploadLabel="Upload content"
       emptyText={
         placeholder ? `Not uploaded. The placeholder (${placeholder.name}) is used until it is.` : "Not uploaded."
       }
@@ -305,9 +303,8 @@ function CoverPair({ entityId, document, type, covers, busy, onUpload, onDelete 
             mime="application/pdf"
             present={Boolean(cover)}
             previewUrl={cover ? api.brokerCoverFileUrl(entityId, document, type, side) : ""}
-            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             busy={busy}
-            uploadLabel="Upload Word"
+            uploadLabel="Upload content"
             emptyText="No cover yet."
             onUpload={(file) => onUpload(side, file)}
             onDelete={cover ? () => onDelete(side) : null}
@@ -358,7 +355,6 @@ function ScheduleSlot({ schedule, types, busy, onSave, onReplace, onDelete }) {
       mime="application/pdf"
       present
       previewUrl={api.appendixFileUrl(schedule.id)}
-      accept=".pdf,application/pdf"
       busy={busy}
       onUpload={onReplace}
       onDelete={onDelete}
@@ -392,7 +388,6 @@ function FilePickerButton({ className, disabled, label, onFile }) {
         ref={inputRef}
         className="file-slot-input"
         type="file"
-        accept=".pdf,application/pdf"
         disabled={disabled}
         onChange={(e) => {
           const file = e.target.files?.[0];
