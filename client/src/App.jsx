@@ -195,7 +195,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={publicRoom ? "app-shell public-room" : "app-shell"}>
       <header className="topbar">
         <Brand />
       </header>

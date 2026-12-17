@@ -1582,6 +1582,38 @@ textarea:focus,
   font-weight: 700;
 }
 
+.public-room .main-column {
+  max-width: 1040px;
+}
+
+.public-room .hero-panel h1 {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.public-room .hero-panel p,
+.public-room .muted {
+  color: var(--color-ink-soft);
+  font-size: 1rem;
+}
+
+.public-room .panel {
+  border-radius: var(--radius-lg);
+  border-color: var(--color-line);
+}
+
+.public-room .party-card,
+.public-room .pdf-frame {
+  border-radius: var(--radius);
+  border-color: var(--color-line);
+}
+
+.public-room .error,
+.public-room .state-error {
+  color: var(--color-danger);
+}
+
 .home-title {
   font-size: 40px;
   font-weight: 800;
@@ -1776,6 +1808,20 @@ textarea:focus,
   .home-grid,
   .glance-row {
     grid-template-columns: 1fr;
+  }
+
+  .public-room .hero-panel h1 {
+    font-size: 28px;
+  }
+
+  .public-room .wizard-actions,
+  .public-room .toolbar,
+  .public-room .confirm-actions {
+    align-items: stretch;
+  }
+
+  .public-room .btn {
+    width: 100%;
   }
 }
 
