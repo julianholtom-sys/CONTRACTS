@@ -76,27 +76,31 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
           : "Upload the content for each contract type. The contract is filled from the records. Schedules are ticked when a contract is created. Signing fields are found in each file."}
       </p>
       {error ? <p className="error">{error}</p> : null}
-      <h3 style={{ margin: 0 }}>Covers</h3>
-      <p className="muted">
-        One front cover and one back cover for this broker. Every contract, pack and schedule uses them. The wording on
-        the cover is filled for each document.
-      </p>
-      <CoverPair
-        entityId={entityId}
-        document="contract"
-        type="three_lower"
-        covers={data.covers?.contract?.three_lower}
-        busy={Boolean(busy)}
-        onUpload={(side, file) =>
-          run(`cover-${side}`, () => api.uploadBrokerCover(entityId, "contract", "three_lower", side, file))
-        }
-        onDelete={(side) =>
-          setPending({
-            cover: { document: "contract", type: "three_lower", side },
-            name: `${brokerName}’s ${side} cover`,
-          })
-        }
-      />
+      {typeKey ? null : (
+        <>
+          <h3 style={{ margin: 0 }}>Covers</h3>
+          <p className="muted">
+            Set once for this broker. The same front cover and back cover are used for every contract type, pack and
+            schedule. Only the wording filled into them changes.
+          </p>
+          <CoverPair
+            entityId={entityId}
+            document="contract"
+            type="three_lower"
+            covers={data.covers?.contract?.three_lower}
+            busy={Boolean(busy)}
+            onUpload={(side, file) =>
+              run(`cover-${side}`, () => api.uploadBrokerCover(entityId, "contract", "three_lower", side, file))
+            }
+            onDelete={(side) =>
+              setPending({
+                cover: { document: "contract", type: "three_lower", side },
+                name: `${brokerName}’s ${side} cover`,
+              })
+            }
+          />
+        </>
+      )}
       <div className="brand-slots template-slots">
         {types.map((type) => (
           <MasterSlot

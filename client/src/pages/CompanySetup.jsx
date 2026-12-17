@@ -357,7 +357,7 @@ export default function CompanySetup() {
           }
         />
         {isNew ? (
-          <p className="muted">Saved with the broker. The brand SVG is added on the next screen. Covers are set on each contract and pack.</p>
+          <p className="muted">Saved with the broker. The brand SVG is added on the next screen. One front cover and one back cover are set for the broker, not for each contract type.</p>
         ) : (
           <button className="btn" type="submit" disabled={busy}>
             {busy ? "Saving…" : "Save signatory"}
