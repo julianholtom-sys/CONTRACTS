@@ -40,12 +40,19 @@ export const api = {
       body: JSON.stringify(body),
     }),
   compliance: () => request("/api/compliance"),
+  addCompliance: (body) =>
+    request("/api/compliance", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
   saveCompliance: (body) =>
     request("/api/compliance", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }),
+  deleteCompliance: () => request("/api/compliance", { method: "DELETE" }),
   testComplianceMail: (body) =>
     request("/api/compliance/mail/test", {
       method: "POST",

@@ -8,7 +8,8 @@ import {
   isHtmlSignatureFile,
 } from "../gmailSignature.js";
 import { introForBroker } from "../introEmail.js";
-import { ErrorState, LoadingState, PageHeader } from "../ui.jsx";
+import ConfirmDialog from "../ConfirmDialog.jsx";
+import { EmptyState, ErrorState, LoadingState, PageHeader } from "../ui.jsx";
 
 const empty = {
   display_name: "",
@@ -29,6 +30,9 @@ const empty = {
 
 export default function ComplianceCompany({ brokerName = "", embedded = false }) {
   const [form, setForm] = useState(empty);
+  const [saved, setSaved] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [pendingRemove, setPendingRemove] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,7 +41,10 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
   useEffect(() => {
     api
       .compliance()
-      .then((data) => setForm({ ...empty, ...data, smtp_pass: "" }))
+      .then((data) => {
+        setSaved(data);
+        setForm(data ? { ...empty, ...data, smtp_pass: "" } : empty);
+      })
       .catch((err) => setError(err.message))
       .finally(() => setReady(true));
   }, []);
@@ -59,9 +66,13 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
     setError("");
     setNotice("");
     try {
-      const saved = await api.saveCompliance({ ...form, company_number: "" });
-      setForm({ ...empty, ...saved, smtp_pass: "" });
-      setNotice("Saved");
+      const next = adding
+        ? await api.addCompliance({ ...form, company_number: "" })
+        : await api.saveCompliance({ ...form, company_number: "" });
+      setSaved(next);
+      setAdding(false);
+      setForm({ ...empty, ...next, smtp_pass: "" });
+      setNotice(adding ? "Compliance company added" : "Changes saved");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -131,8 +142,23 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
           lede="Contracts and due diligence packs are sent by this company, on behalf of the broker. The introductory email comes from here."
         />
       )}
+      <ErrorState>{error}</ErrorState>
+      {!saved && !adding && notice ? <p className="verify-ok">{notice}</p> : null}
+      {!saved && !adding ? (
+        <>
+          <EmptyState title="No compliance company">
+            Add the company that sends contracts and due diligence packs.
+          </EmptyState>
+          <div className="toolbar">
+            <button className="btn" type="button" onClick={() => setAdding(true)}>
+              Add compliance company
+            </button>
+          </div>
+        </>
+      ) : null}
+      {saved || adding ? (
       <form className="panel form-grid" onSubmit={onSave}>
-        <h2>Company details</h2>
+        <h2>{adding ? "Add compliance company" : "Change compliance company"}</h2>
         <label>
           Display name
           <input
@@ -277,17 +303,62 @@ export default function ComplianceCompany({ brokerName = "", embedded = false })
             placeholder={form.smtp_configured ? "Saved — enter a new one to replace it" : "App password"}
           />
         </label>
-        <ErrorState>{error}</ErrorState>
         {notice ? <p className="verify-ok">{notice}</p> : null}
         <div className="toolbar">
           <button className="btn" type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Save compliance company"}
+            {busy ? "Saving…" : adding ? "Add compliance company" : "Save changes"}
           </button>
           <button className="btn secondary" type="button" onClick={onTest} disabled={busy}>
             Test mailbox connection
           </button>
+          {adding ? (
+            <button
+              className="btn secondary"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setAdding(false);
+                setForm(empty);
+                setError("");
+              }}
+            >
+              Cancel
+            </button>
+          ) : (
+            <button className="btn danger" type="button" disabled={busy} onClick={() => setPendingRemove(true)}>
+              Remove
+            </button>
+          )}
         </div>
       </form>
+      ) : null}
+      {pendingRemove ? (
+        <ConfirmDialog
+          title="Are you sure?"
+          message={`Remove ${saved?.display_name || "the compliance company"}? Contracts will not be sent until another is added.`}
+          confirmLabel="Yes, remove"
+          busy={busy}
+          busyLabel="Removing…"
+          onCancel={() => (busy ? null : setPendingRemove(false))}
+          onConfirm={async () => {
+            setBusy(true);
+            setError("");
+            setNotice("");
+            try {
+              await api.deleteCompliance();
+              setSaved(null);
+              setForm(empty);
+              setAdding(false);
+              setPendingRemove(false);
+              setNotice("Compliance company removed");
+            } catch (err) {
+              setError(err.message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -99,7 +99,14 @@ import {
   verifyDns,
 } from "./domainVerify.js";
 import { mergeSmtp, smtpConfig, verifySmtp, deliverMail } from "./smtp.js";
-import { getComplianceCompany, publicCompliance, saveComplianceCompany } from "./compliance.js";
+import {
+  createComplianceCompany,
+  deleteComplianceCompany,
+  findComplianceCompany,
+  getComplianceCompany,
+  publicCompliance,
+  saveComplianceCompany,
+} from "./compliance.js";
 import {
   applyAppendixPdfFields,
   applyMasterPdfFields,
@@ -606,12 +613,29 @@ app.post("/api/envelopes/:id/dd/checks", (req, res) => {
 });
 
 app.get("/api/compliance", (_req, res) => {
-  res.json(publicCompliance(getComplianceCompany()));
+  res.json(publicCompliance(findComplianceCompany()));
+});
+
+app.post("/api/compliance", (req, res) => {
+  try {
+    res.status(201).json(createComplianceCompany(req.body || {}));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 app.put("/api/compliance", (req, res) => {
   try {
     res.json(saveComplianceCompany(req.body || {}));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete("/api/compliance", (_req, res) => {
+  try {
+    deleteComplianceCompany();
+    res.status(204).end();
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

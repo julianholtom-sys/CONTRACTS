@@ -1,6 +1,6 @@
 import { db, newId, now, sha256, parseJson } from "./db.js";
 import { appendEvent } from "./events.js";
-import { getComplianceCompany } from "./compliance.js";
+import { findComplianceCompany } from "./compliance.js";
 import { introForBroker } from "./introEmail.js";
 import { deliverMail, smtpConfig } from "./smtp.js";
 
@@ -83,7 +83,8 @@ export function sendTemplatedEmail({
     .get(entityId, templateType);
   if (!tpl) throw new Error(`Missing email template: ${templateType}`);
 
-  const compliance = getComplianceCompany();
+  const compliance = findComplianceCompany();
+  if (!compliance) throw new Error("Add a compliance company before sending");
   const partyShape = envelopeId
     ? db.prepare("SELECT party_shape FROM envelopes WHERE id = ?").get(envelopeId)?.party_shape
     : undefined;
