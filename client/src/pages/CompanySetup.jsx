@@ -23,6 +23,14 @@ const KIND_LABELS = {
   logo: "brand SVG",
 };
 
+function assetPreviewKind(asset) {
+  const mime = String(asset.mime || "").toLowerCase();
+  const name = String(asset.name || "").toLowerCase();
+  if (mime.startsWith("image/") || mime.includes("svg") || /\.(svg|png|jpe?g|gif|webp)$/.test(name)) return "image";
+  if (mime.includes("pdf") || name.endsWith(".pdf")) return "pdf";
+  return "file";
+}
+
 function formPayload(form) {
   return { ...form };
 }
@@ -415,29 +423,45 @@ export default function CompanySetup() {
             />
           </div>
           <h3>Asset library</h3>
+          <p className="muted">A preview of each file, so it can be checked before a contract is built.</p>
           {activeAssets.length ? (
-            <ul className="audit-list asset-library">
-              {activeAssets.map((asset) => (
-                <li key={asset.id}>
-                  <strong>
-                    {KIND_LABELS[asset.kind] || asset.kind}
-                  </strong>
-                  <span>{asset.name}</span>
-                  <button
-                    type="button"
-                    className="btn danger"
-                    disabled={busy}
-                    onClick={() =>
-                      setPendingAsset({
-                        ...asset,
-                        label: KIND_LABELS[asset.kind] || asset.kind,
-                      })
-                    }
-                  >
-                    Delete
-                  </button>
-                </li>
-              ))}
+            <ul className="asset-library">
+              {activeAssets.map((asset) => {
+                const href = api.entityAssetUrl(id, asset.id);
+                const kind = assetPreviewKind(asset);
+                const label = KIND_LABELS[asset.kind] || asset.kind;
+                return (
+                  <li key={asset.id}>
+                    <div className="asset-thumb">
+                      {kind === "image" ? (
+                        <img src={href} alt="" />
+                      ) : kind === "pdf" ? (
+                        <iframe
+                          title={`${label} preview`}
+                          src={`${href}#page=1&toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
+                        />
+                      ) : (
+                        <span>No preview</span>
+                      )}
+                    </div>
+                    <strong>{label}</strong>
+                    <span className="meta">{asset.name}</span>
+                    <div className="asset-library-actions">
+                      <a className="btn secondary" href={href} target="_blank" rel="noreferrer">
+                        Open
+                      </a>
+                      <button
+                        type="button"
+                        className="btn danger"
+                        disabled={busy}
+                        onClick={() => setPendingAsset({ ...asset, label })}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="muted">No active files in the library.</p>
