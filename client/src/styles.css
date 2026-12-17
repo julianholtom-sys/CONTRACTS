@@ -1446,6 +1446,31 @@ textarea:focus,
   width: 100%;
 }
 
+.type-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+}
+
+.type-filter button {
+  min-height: var(--tap);
+  padding: 0 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-body);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.type-filter button:hover,
+.type-filter button[aria-checked="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-mist);
+  color: var(--color-accent);
+}
+
 .page-header {
   display: flex;
   align-items: flex-start;

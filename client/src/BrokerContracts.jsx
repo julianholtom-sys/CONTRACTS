@@ -10,7 +10,7 @@ const PARTY = {
   spv: "Supplier (SPV)",
 };
 
-export default function BrokerContracts({ entityId, brokerName, heading = "Contracts and schedules" }) {
+export default function BrokerContracts({ entityId, brokerName, heading = "Contracts and schedules", typeKey = "" }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -59,19 +59,25 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
     );
   }
 
-  const draftTypes = draft.types || data.types.map((type) => type.key);
+  const types = typeKey ? data.types.filter((type) => type.key === typeKey) : data.types;
+  const selected = typeKey ? types[0] || null : null;
+  const draftTypes = draft.types || (typeKey ? [typeKey] : data.types.map((type) => type.key));
+  const packTypes = (data.pack_types || []).filter((key) => !typeKey || key === typeKey);
+  const schedules = typeKey
+    ? data.schedules.filter((schedule) => (schedule.contract_types || []).includes(typeKey))
+    : data.schedules;
 
   return (
     <section className="panel form-grid">
       <h2>{heading}</h2>
       <p className="muted">
-        One PDF or Word file for each contract type, with that type’s own front cover and back cover. A Word contract is
-        filled from the records for each contract. Schedules are ticked when a contract is created. Signing fields are
-        found in each file.
+        {selected
+          ? `The ${selected.label} contract, its pack, and the schedules used on it.`
+          : "One PDF or Word file for each contract type, with that type’s own front cover and back cover. A Word contract is filled from the records for each contract. Schedules are ticked when a contract is created. Signing fields are found in each file."}
       </p>
       {error ? <p className="error">{error}</p> : null}
       <div className="brand-slots template-slots">
-        {data.types.map((type) => (
+        {types.map((type) => (
           <MasterSlot
             key={type.key}
             label={`${type.label} contract`}
@@ -106,11 +112,12 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
 
       <h3 style={{ margin: 0 }}>Due diligence packs</h3>
       <p className="muted">
-        A Word pack for each contract type, filled on the contract, with that type’s own front cover and back cover.
-        Until one is uploaded, that type uses the app’s own pack.
+        {selected
+          ? `The ${selected.label} pack, filled on the contract, with its own front cover and back cover. Until one is uploaded, this type uses the app’s own pack.`
+          : "A Word pack for each contract type, filled on the contract, with that type’s own front cover and back cover. Until one is uploaded, that type uses the app’s own pack."}
       </p>
       <div className="brand-slots template-slots">
-        {(data.pack_types || []).map((key) => {
+        {packTypes.map((key) => {
           const type = data.types.find((item) => item.key === key);
           const pack = data.packs?.[key];
           return (
@@ -191,9 +198,9 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
           </div>
         </div>
       ) : null}
-      {data.schedules.length ? (
+      {schedules.length ? (
         <div className="brand-slots template-slots">
-          {data.schedules.map((schedule) => (
+          {schedules.map((schedule) => (
             <ScheduleSlot
               key={schedule.id}
               schedule={schedule}
@@ -206,7 +213,7 @@ export default function BrokerContracts({ entityId, brokerName, heading = "Contr
           ))}
         </div>
       ) : !adding ? (
-        <p className="muted">No schedules yet.</p>
+        <p className="muted">{typeKey ? "No schedules for this type." : "No schedules yet."}</p>
       ) : null}
 
       {pending ? (

@@ -4,10 +4,18 @@ import { api } from "../api.js";
 import BrokerContracts from "../BrokerContracts.jsx";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "../ui.jsx";
 
+const TYPE_FILTERS = [
+  { key: "all", label: "All types" },
+  { key: "three_lower", label: "3-way lower" },
+  { key: "three_higher", label: "3-way higher" },
+  { key: "four", label: "4-way" },
+];
+
 export default function Templates() {
   const [brokers, setBrokers] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [typeKey, setTypeKey] = useState("all");
 
   useEffect(() => {
     api
@@ -28,6 +36,19 @@ export default function Templates() {
           </Link>
         }
       />
+      <div className="type-filter" role="radiogroup" aria-label="Contract type">
+        {TYPE_FILTERS.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            role="radio"
+            aria-checked={typeKey === item.key}
+            onClick={() => setTypeKey(item.key)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
       <ErrorState>{error}</ErrorState>
       {loading ? <LoadingState>Loading templates…</LoadingState> : null}
       {!loading && !error && brokers.length === 0 ? (
@@ -36,7 +57,12 @@ export default function Templates() {
 
       {brokers.map((broker) => (
         <div key={broker.id} id={`broker-${broker.id}`} style={{ marginBottom: "1.25rem" }}>
-          <BrokerContracts entityId={broker.id} brokerName={broker.display_name} heading={broker.display_name} />
+          <BrokerContracts
+            entityId={broker.id}
+            brokerName={broker.display_name}
+            heading={broker.display_name}
+            typeKey={typeKey === "all" ? "" : typeKey}
+          />
         </div>
       ))}
     </div>
