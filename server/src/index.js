@@ -232,8 +232,9 @@ function bucketPush(key) {
   return recent.length;
 }
 
-// The published host's files do not say that it replaces X-Forwarded-For, so the
-// only address used here is the TCP peer. The value stays in this process.
+// The published host's files do not say that it sets X-Forwarded-For, so that
+// header is not trusted. The only address used here is the TCP peer. The value
+// stays in this process and is never written to the database.
 function clientAddressKey(req) {
   return sha256(req.socket?.remoteAddress || "unknown");
 }
@@ -247,14 +248,14 @@ function guardTokenLink(req, res, next) {
   const raw = decodeURIComponent(pathName.split("/")[3] || "");
   const tokenKey = sha256(raw);
   const addressKey = clientAddressKey(req);
-  if (
-    bucketCount(`fail-address:${addressKey}`) >= TOKEN_FAIL_LIMIT ||
-    bucketCount(`fail-token:${tokenKey}`) >= TOKEN_FAIL_LIMIT
-  ) {
-    return res.status(429).json({ error: "Request rejected" });
-  }
   const token = resolveToken(raw);
   if (!token) {
+    if (
+      bucketCount(`fail-address:${addressKey}`) >= TOKEN_FAIL_LIMIT ||
+      bucketCount(`fail-token:${tokenKey}`) >= TOKEN_FAIL_LIMIT
+    ) {
+      return res.status(429).json({ error: "Request rejected" });
+    }
     bucketPush(`fail-address:${addressKey}`);
     bucketPush(`fail-token:${tokenKey}`);
     return next();
