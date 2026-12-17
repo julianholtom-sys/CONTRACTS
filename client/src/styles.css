@@ -1477,6 +1477,111 @@ textarea:focus,
   margin-top: 36px;
 }
 
+.wizard .hero-panel h1 {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.wizard .choice-card {
+  min-height: 72px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  border-color: var(--color-line);
+}
+
+.wizard label {
+  font-size: 1rem;
+  color: var(--color-ink);
+}
+
+.step-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.step-rail li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.step-rail li span {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-mist);
+  color: var(--color-accent);
+  font-size: 0.75rem;
+}
+
+.step-rail li.is-current {
+  border-color: var(--color-accent);
+  background: var(--color-mist);
+  color: var(--color-accent);
+}
+
+.step-rail li.is-done {
+  color: var(--color-ok);
+}
+
+.wizard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.wizard-summary {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  padding: 16px;
+}
+
+.wizard-summary h2 {
+  margin: 0 0 12px;
+  font-size: 1rem;
+  color: var(--color-ink);
+}
+
+.wizard-summary dl {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.wizard-summary div {
+  display: grid;
+  gap: 2px;
+}
+
+.wizard-summary dt {
+  color: var(--color-ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.wizard-summary dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
 .home-title {
   font-size: 40px;
   font-weight: 800;
@@ -1659,7 +1764,8 @@ textarea:focus,
     flex-direction: column;
   }
 
-  .page-header h1 {
+  .page-header h1,
+  .wizard .hero-panel h1 {
     font-size: 28px;
   }
 

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api.js";
 import { EngagementFields } from "../EngagementFields.jsx";
 import { emptyParty, PartyFields } from "../PartyFields.jsx";
+import { ErrorState, LoadingState } from "../ui.jsx";
 
 function mergeParty(setter) {
   return (next) => setter((current) => (typeof next === "function" ? next(current) : next));
@@ -171,21 +172,30 @@ export default function CreateEnvelope() {
     }
   }
 
-  if (!ready && !error) return <p className="muted">Loading…</p>;
+  if (!ready && !error) return <LoadingState>Loading the contract steps…</LoadingState>;
+
+  const chosenSchedules = schedulesFor(typeKey).filter((item) => scheduleIds.includes(item.id));
+  const brokerName = mode === "library" ? libraryItem?.broker?.company_name : broker?.company_name;
 
   return (
-    <div>
-      <button className="btn secondary wizard-back" type="button" onClick={back}>
-        Back
-      </button>
+    <div className="wizard">
+      <ol className="step-rail" aria-label="Contract steps">
+        {steps.map((label, index) => (
+          <li
+            key={label}
+            className={index === step ? "is-current" : index < step ? "is-done" : undefined}
+            aria-current={index === step ? "step" : undefined}
+          >
+            <span>{index + 1}</span>
+            {label}
+          </li>
+        ))}
+      </ol>
       <section className="hero-panel">
-        <p className="muted">
-          Step {Math.min(step + 1, steps.length)} of {steps.length}
-        </p>
         <h1>{heading(mode, step)}</h1>
       </section>
 
-      {error ? <p className="error">{error}</p> : null}
+      <ErrorState>{error}</ErrorState>
 
       {mode === "library" && step === 0 ? (
         library.length ? (
@@ -282,7 +292,7 @@ export default function CreateEnvelope() {
           </p>
           </>
         ) : (
-          <p className="muted">Loading…</p>
+          <LoadingState>Loading contract types…</LoadingState>
         )
       ) : null}
 
@@ -309,9 +319,14 @@ export default function CreateEnvelope() {
               <Link to={`/brokers/${contractEntityId}`}>Add one</Link>
             </p>
           )}
-          <button className="btn" type="button" onClick={() => setStep(3)}>
-            Continue
-          </button>
+          <div className="wizard-actions">
+            <button className="btn secondary" type="button" onClick={back}>
+              Back
+            </button>
+            <button className="btn" type="button" onClick={() => setStep(3)}>
+              Continue
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -367,10 +382,47 @@ export default function CreateEnvelope() {
               <EngagementFields needs={needs} value={terms} onChange={setTerms} />
             </section>
           ) : null}
-          <button className="btn" type="submit" disabled={busy}>
-            {busy ? "Creating…" : "Create draft contract"}
-          </button>
+          <section className="wizard-summary" aria-label="Summary">
+            <h2>Summary</h2>
+            <dl>
+              <div>
+                <dt>Broker</dt>
+                <dd>{brokerName || "Not chosen"}</dd>
+              </div>
+              <div>
+                <dt>Contract</dt>
+                <dd>{type?.label || "Not chosen"}</dd>
+              </div>
+              <div>
+                <dt>Schedules</dt>
+                <dd>{chosenSchedules.length ? chosenSchedules.map((item) => item.name).join(", ") : "None selected"}</dd>
+              </div>
+              {mode === "library" && libraryItem ? (
+                <div>
+                  <dt>Library</dt>
+                  <dd>
+                    {libraryItem.broker.company_name} and {libraryItem.contractor.company_name}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          </section>
+          <div className="wizard-actions">
+            <button className="btn secondary" type="button" onClick={back}>
+              Back
+            </button>
+            <button className="btn" type="submit" disabled={busy}>
+              {busy ? "Creating…" : "Create draft contract"}
+            </button>
+          </div>
         </form>
+      ) : null}
+      {step < 2 ? (
+        <div className="wizard-actions">
+          <button className="btn secondary" type="button" onClick={back}>
+            Back
+          </button>
+        </div>
       ) : null}
     </div>
   );
