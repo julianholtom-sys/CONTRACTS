@@ -205,6 +205,12 @@ function libraryRow(id) {
   };
 }
 
+export function deleteLibraryTemplate(id) {
+  const row = db.prepare("SELECT id FROM library_templates WHERE id = ?").get(id);
+  if (!row) throw new Error("Library template not found");
+  db.prepare("DELETE FROM library_templates WHERE id = ?").run(id);
+}
+
 export function listLibrary() {
   const ids = db.prepare("SELECT id FROM library_templates ORDER BY created_at DESC").all();
   return ids.map((row) => libraryRow(row.id));

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "./api.js";
+import ConfirmDialog from "./ConfirmDialog.jsx";
 import SignaturePad from "./SignaturePad.jsx";
 
 /** The signature applied for this signatory when a contract is sent: typed in a handwriting font, or an uploaded image. */
@@ -8,6 +9,7 @@ export default function SavedSignature({ partyId, signerName, signature, onSaved
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [pendingDelete, setPendingDelete] = useState(false);
   const showPad = editing || !signature;
 
   async function save() {
@@ -55,14 +57,39 @@ export default function SavedSignature({ partyId, signerName, signature, onSaved
             <span className="muted">{signerName}</span>
             <img src={signature.url} alt={`${signerName}’s signature`} />
           </div>
-          <div>
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
             <button type="button" className="btn secondary" onClick={() => setEditing(true)}>
               Change signature
+            </button>
+            <button type="button" className="btn danger" disabled={busy} onClick={() => setPendingDelete(true)}>
+              Delete signature
             </button>
           </div>
         </>
       )}
       {error ? <p className="error">{error}</p> : null}
+      {pendingDelete ? (
+        <ConfirmDialog
+          title="Are you sure?"
+          message={`Delete the saved signature for ${signerName}?`}
+          confirmLabel="Yes, delete signature"
+          busy={busy}
+          onCancel={() => (busy ? null : setPendingDelete(false))}
+          onConfirm={async () => {
+            setBusy(true);
+            setError("");
+            try {
+              const saved = await api.deletePartySignature(partyId);
+              setPendingDelete(false);
+              onSaved?.(saved);
+            } catch (err) {
+              setError(err.message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : null}
     </div>
   );
 }

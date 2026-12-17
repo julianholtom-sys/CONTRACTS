@@ -33,6 +33,8 @@ function PartyList({ kind, copy }) {
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [pending, setPending] = useState(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -71,7 +73,7 @@ function PartyList({ kind, copy }) {
         <div key={group.name || "all"} className="envelope-list">
           {group.name ? <h2>{group.name}</h2> : null}
           {group.rows.map((row) => (
-            <div className="envelope-row" key={row.id}>
+            <article className="envelope-row" key={row.id}>
               <Link to={`${copy.path}/${row.id}`} className="envelope-row-main">
                 <h3>
                   {row.company_name}
@@ -84,10 +86,37 @@ function PartyList({ kind, copy }) {
                   {row.uploadsComplete ? "Documents on file" : "Documents still needed"}
                 </StatusBadge>
               </Link>
-            </div>
+              <div className="envelope-row-actions">
+                <button className="btn danger" type="button" onClick={() => setPending(row)}>
+                  Delete
+                </button>
+              </div>
+            </article>
           ))}
         </div>
       )) : null}
+      {pending ? (
+        <ConfirmDialog
+          title="Are you sure?"
+          message={`Delete ${pending.company_name}? It will leave the ${copy.title.toLowerCase()} list. Contracts already issued stay on file.`}
+          confirmLabel={`Yes, delete ${copy.one.toLowerCase()}`}
+          busy={busy}
+          onCancel={() => (busy ? null : setPending(null))}
+          onConfirm={async () => {
+            setBusy(true);
+            setError("");
+            try {
+              await api.deleteParty(pending.id);
+              setRows((current) => current.filter((row) => row.id !== pending.id));
+              setPending(null);
+            } catch (err) {
+              setError(err.message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -103,6 +132,7 @@ function PartyEditor({ kind, copy, id }) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
   const [removing, setRemoving] = useState(null);
+  const [pendingRecord, setPendingRecord] = useState(false);
   const formRef = useRef(null);
 
   useEffect(() => {
@@ -226,6 +256,11 @@ function PartyEditor({ kind, copy, id }) {
         <Link className="btn secondary" to={copy.path}>
           All {copy.title.toLowerCase()}
         </Link>
+        {record ? (
+          <button className="btn danger" type="button" disabled={Boolean(busy)} onClick={() => setPendingRecord(true)}>
+            Delete {copy.one.toLowerCase()}
+          </button>
+        ) : null}
       </div>
       {error ? <p className="error">{error}</p> : null}
       {notice ? <p className="meta">{notice}</p> : null}
@@ -374,7 +409,10 @@ function PartyEditor({ kind, copy, id }) {
                     <strong>{file.label}</strong>
                     <a href={api.partyFileUrl(record.id, file.id)} target="_blank" rel="noreferrer">
                       Open
-                    </a>
+                    </a>{" "}
+                    <button type="button" className="link-button" disabled={Boolean(busy)} onClick={() => setRemoving(file)}>
+                      Delete
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -388,7 +426,7 @@ function PartyEditor({ kind, copy, id }) {
                 item={item}
                 disabled={Boolean(busy)}
                 onUpload={onUpload}
-                onRemove={item.many ? setRemoving : null}
+                onRemove={setRemoving}
               />
             ))}
           </section>
@@ -397,7 +435,7 @@ function PartyEditor({ kind, copy, id }) {
               <h2>On a 4-way</h2>
               <p className="muted">From this contractor’s Employers’ Liability policy.</p>
               {record.fourWayUploads.map((item) => (
-                <UploadRow key={item.key} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
+                <UploadRow key={item.key} item={item} disabled={Boolean(busy)} onUpload={onUpload} onRemove={setRemoving} />
               ))}
             </section>
           ) : null}
@@ -415,7 +453,7 @@ function PartyEditor({ kind, copy, id }) {
               onSaved={setRecord}
             />
             {record.signingUploads.map((item) => (
-              <UploadRow key={item.key} item={item} disabled={Boolean(busy)} onUpload={onUpload} />
+              <UploadRow key={item.key} item={item} disabled={Boolean(busy)} onUpload={onUpload} onRemove={setRemoving} />
             ))}
           </section>
         </>
@@ -424,12 +462,32 @@ function PartyEditor({ kind, copy, id }) {
       {removing ? (
         <ConfirmDialog
           title="Are you sure?"
-          message={`Delete ${removing.original_name || "this insurance file"}?`}
+          message={`Delete ${removing.original_name || removing.label || "this file"}?`}
           confirmLabel="Yes, delete"
           busy={busy === removing.id}
           busyLabel="Deleting…"
           onCancel={() => (busy ? null : setRemoving(null))}
           onConfirm={() => onRemoveFile(removing)}
+        />
+      ) : null}
+      {pendingRecord && record ? (
+        <ConfirmDialog
+          title="Are you sure?"
+          message={`Delete ${record.company_name || copy.one}? It will leave the ${copy.title.toLowerCase()} list. Contracts already issued stay on file.`}
+          confirmLabel={`Yes, delete ${copy.one.toLowerCase()}`}
+          busy={busy === "delete"}
+          onCancel={() => (busy ? null : setPendingRecord(false))}
+          onConfirm={async () => {
+            setBusy("delete");
+            setError("");
+            try {
+              await api.deleteParty(record.id);
+              navigate(copy.path);
+            } catch (err) {
+              setError(err.message);
+              setBusy("");
+            }
+          }}
         />
       ) : null}
     </div>
@@ -454,12 +512,19 @@ function UploadRow({ item, disabled, onUpload, onRemove }) {
               {file.original_name}
               {file.finding ? ` — ${file.finding}` : ""}{" "}
               <button type="button" className="link-button" disabled={disabled} onClick={() => onRemove(file)}>
-                Remove
+                Delete
               </button>
             </p>
           ))
         : item.file ? (
-            <p className="meta">{item.file.original_name}</p>
+            <p className="meta">
+              {item.file.original_name}{" "}
+              {onRemove ? (
+                <button type="button" className="link-button" disabled={disabled} onClick={() => onRemove(item.file)}>
+                  Delete
+                </button>
+              ) : null}
+            </p>
           ) : null}
       {item.statement ? <p className="meta">{item.statement}</p> : null}
       <label className="muted">

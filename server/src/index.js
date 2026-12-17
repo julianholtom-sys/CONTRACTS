@@ -47,6 +47,7 @@ import {
 import { readSignatureInput } from "./signatureInput.js";
 import {
   contractFromLibrary,
+  deleteLibraryTemplate,
   listDirectory,
   listLibrary,
   saveBrokerSignatory,
@@ -54,7 +55,7 @@ import {
   serializeParty,
 } from "./library.js";
 import { SIGN_ORDER, SIGNS_BY_LINK } from "./parties.js";
-import { gapMessage, readPartySignature, savePartySignature, savedSignatureGaps } from "./savedSignatures.js";
+import { clearPartySignature, gapMessage, readPartySignature, savePartySignature, savedSignatureGaps } from "./savedSignatures.js";
 import {
   getPartyRecord,
   listPartyRecords,
@@ -63,6 +64,7 @@ import {
   saveDocChecks,
   savePartyDetails,
   savePartyRecord,
+  deletePartyRecord,
   deletePartyUpload,
   savePartyUpload,
 } from "./partyRecords.js";
@@ -541,6 +543,15 @@ app.post("/api/parties/:id/files", upload.single("file"), async (req, res) => {
   }
 });
 
+app.delete("/api/parties/:id", (req, res) => {
+  try {
+    deletePartyRecord(req.params.id);
+    res.status(204).end();
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 app.delete("/api/parties/:id/files/:fileId", (req, res) => {
   try {
     res.json(deletePartyUpload(req.params.id, req.params.fileId));
@@ -556,6 +567,15 @@ app.get("/api/parties/:id/files/:fileId", (req, res) => {
     contentType: storedMime(file.storage_ref),
     filename: "file",
   });
+});
+
+app.delete("/api/parties/:id/signature", (req, res) => {
+  try {
+    const row = clearPartySignature(req.params.id);
+    res.json(row.kind === "broker" ? serializeParty(row) : getPartyRecord(row.id));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 app.put("/api/parties/:id/signature", (req, res) => {
@@ -616,6 +636,15 @@ app.post("/api/entities/:id/signatory", (req, res) => {
 
 app.get("/api/library", (_req, res) => {
   res.json(listLibrary());
+});
+
+app.delete("/api/library/:id", (req, res) => {
+  try {
+    deleteLibraryTemplate(req.params.id);
+    res.status(204).end();
+  } catch (err) {
+    res.status(404).json({ error: err.message });
+  }
 });
 
 app.post("/api/library", (req, res) => {
@@ -1438,8 +1467,12 @@ app.get("/api/envelopes/:id", (req, res) => {
 
 function contractFileRefs(id) {
   const refs = [];
-  const envelope = db.prepare("SELECT dd_storage_ref FROM envelopes WHERE id = ?").get(id);
-  if (envelope?.dd_storage_ref) refs.push(envelope.dd_storage_ref);
+  const envelope = db
+    .prepare("SELECT dd_storage_ref, dd_signature_ref, baked_clean_ref FROM envelopes WHERE id = ?")
+    .get(id);
+  for (const key of ["dd_storage_ref", "dd_signature_ref", "baked_clean_ref"]) {
+    if (envelope?.[key]) refs.push(envelope[key]);
+  }
   for (const table of ["documents", "evidence_files", "word_pack_files", "pack_files"]) {
     for (const row of db.prepare(`SELECT storage_ref FROM ${table} WHERE envelope_id = ?`).all(id)) {
       if (row.storage_ref) refs.push(row.storage_ref);
@@ -1451,14 +1484,13 @@ function contractFileRefs(id) {
   return refs;
 }
 
-function deleteCompletedContract(id) {
+function deleteContract(id) {
   const envelope = db.prepare("SELECT id, status FROM envelopes WHERE id = ?").get(id);
   if (!envelope) {
     const error = new Error("Not found");
     error.status = 404;
     throw error;
   }
-  if (envelope.status !== "completed") throw new Error("Only a completed contract can be deleted");
   const refs = contractFileRefs(id);
   const partyIds = db
     .prepare("SELECT id FROM envelope_parties WHERE envelope_id = ?")
@@ -1494,7 +1526,7 @@ function deleteCompletedContract(id) {
 
 app.delete("/api/envelopes/:id", (req, res) => {
   try {
-    deleteCompletedContract(req.params.id);
+    deleteContract(req.params.id);
     res.status(204).end();
   } catch (err) {
     res.status(err.status || 400).json({ error: err.message || "Could not delete this contract" });

@@ -54,6 +54,19 @@ export function savePartySignature(partyId, input = {}) {
   return recordRow(partyId);
 }
 
+/** Clears the signature kept on a contractor, supplier or broker record. */
+export function clearPartySignature(partyId) {
+  const row = recordRow(partyId);
+  if (!row || !SAVED_SIGNATURE_KINDS.has(row.kind)) throw new Error("Company record not found");
+  if (row.signature_ref) removeStored(row.signature_ref);
+  db.prepare(
+    `UPDATE directory_parties
+     SET signature_ref = NULL, signature_method = NULL, signature_text = NULL, signature_saved_at = NULL
+     WHERE id = ?`
+  ).run(partyId);
+  return recordRow(partyId);
+}
+
 /** A saved signature belongs to the person named on the record. */
 export function dropSignatureIfSignerChanged(row, signerName) {
   if (!row?.signature_ref || sameSigner(row.signer_name, signerName)) return;

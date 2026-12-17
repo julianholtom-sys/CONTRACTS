@@ -1,6 +1,6 @@
 # Attest — project status
 
-Last updated: 2026-12-17. A broker has one front cover and one back cover, used on every contract, pack and schedule. The wording filled into the covers still changes with the document. Extra lines, such as the supplier on a 4-way, stay inside the cover’s existing party block and use that block’s formatting. Each section title (contract, pack, schedule) uses the title formatting already on the cover.
+Last updated: 2026-12-17. A broker has one front cover and one back cover, used on every contract, pack and schedule. The wording filled into the covers still changes with the document. Extra lines, such as the supplier on a 4-way, stay inside the cover’s existing party block and use that block’s formatting. Each section title (contract, pack, schedule) uses the title formatting already on the cover. Staff can delete a broker, contractor, supplier, client, library pairing, uploaded file, saved signature, or any contract, finished or still in progress. Each delete asks “Are you sure?” first. Deleting a company record leaves contracts already issued on file.
 
 Postgres is the only store the app opens (16 Dec 2026). A missing `DATABASE_URL`, a failed connection, or a connection that is not TLS (`sslmode=require` or stricter) refuses to start. Uploaded files stay in that database. The compliance letter and mailbox live on the compliance company row. The first admin password comes from `ATTEST_ADMIN_PASSWORD` when the stored hash is empty, and it is not written to a file.
 

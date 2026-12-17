@@ -74,8 +74,8 @@ export default function Dashboard() {
       {!loading && inProgress.length > 0 ? (
         <div className="envelope-list">
           {inProgress.map((env) => (
-            <Link key={env.id} to={`/envelopes/${env.id}`} className="envelope-row">
-              <div>
+            <article className="envelope-row" key={env.id}>
+              <Link to={`/envelopes/${env.id}`} className="envelope-row-main">
                 <h3>
                   {env.title || "Untitled"}{" "}
                   {env.is_sample ? <StatusBadge status="draft">Sample</StatusBadge> : null}
@@ -84,9 +84,14 @@ export default function Dashboard() {
                   {env.entity?.display_name || "Entity"} · {env.contract_type_label || `${env.party_count} parties`} ·{" "}
                   {when(env.created_at)}
                 </div>
+              </Link>
+              <div className="envelope-row-actions">
+                <StatusBadge status={env.status} />
+                <button className="btn danger" type="button" onClick={() => setPendingDelete(env)}>
+                  Delete
+                </button>
               </div>
-              <StatusBadge status={env.status} />
-            </Link>
+            </article>
           ))}
         </div>
       ) : null}
@@ -131,7 +136,7 @@ export default function Dashboard() {
       {pendingDelete ? (
         <ConfirmDialog
           title="Are you sure?"
-          message={`Delete the completed contract “${pendingDelete.title || "Untitled"}”? The copy kept in the app will be removed.`}
+          message={`Delete “${pendingDelete.title || "Untitled"}”? It will be removed from the app.`}
           confirmLabel="Yes, delete"
           busy={busy}
           onCancel={() => (busy ? null : setPendingDelete(null))}

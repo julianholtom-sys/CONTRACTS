@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
+import ConfirmDialog from "../ConfirmDialog.jsx";
 import { emptyParty, PartyFields } from "../PartyFields.jsx";
 
 export default function Library() {
@@ -13,6 +14,7 @@ export default function Library() {
   const [contractor, setContractor] = useState(emptyParty());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(null);
 
   async function load() {
     const [boot, library, brokers, contractors] = await Promise.all([
@@ -96,6 +98,9 @@ export default function Library() {
                   Cover {item.cover.front || "not set"}
                 </span>
                 {item.sample_note ? <span>{item.sample_note}</span> : null}
+                <button type="button" className="btn danger" onClick={() => setPending(item)}>
+                  Delete
+                </button>
               </li>
             ))}
           </ul>
@@ -153,6 +158,13 @@ export default function Library() {
             value={contractor}
             onChange={chooseContractor}
             records={records.contractor.filter((row) => row.entity_id === entityId)}
+            canDelete
+            onDeleted={(removed) =>
+              setRecords((current) => ({
+                ...current,
+                contractor: current.contractor.filter((row) => row.id !== removed),
+              }))
+            }
           />
         </section>
         {error ? <p className="error">{error}</p> : null}
@@ -160,6 +172,28 @@ export default function Library() {
           {busy ? "Saving…" : "Save to the library"}
         </button>
       </form>
+      {pending ? (
+        <ConfirmDialog
+          title="Are you sure?"
+          message={`Delete “${pending.name}” from the library? The broker and contractor records stay.`}
+          confirmLabel="Yes, delete"
+          busy={busy}
+          onCancel={() => (busy ? null : setPending(null))}
+          onConfirm={async () => {
+            setBusy(true);
+            setError("");
+            try {
+              await api.deleteLibrary(pending.id);
+              setPending(null);
+              await load();
+            } catch (err) {
+              setError(err.message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : null}
     </div>
   );
 }

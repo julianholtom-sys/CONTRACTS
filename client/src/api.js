@@ -32,6 +32,7 @@ export const api = {
     }),
   logout: () => request("/api/auth/logout", { method: "POST" }),
   library: () => request("/api/library"),
+  deleteLibrary: (id) => request(`/api/library/${id}`, { method: "DELETE" }),
   saveLibrary: (body) =>
     request("/api/library", {
       method: "POST",
@@ -82,7 +83,9 @@ export const api = {
     return request(`/api/parties/${id}/files`, { method: "POST", body });
   },
   partyFileUrl: (id, fileId) => `/api/parties/${id}/files/${fileId}`,
+  deleteParty: (id) => request(`/api/parties/${id}`, { method: "DELETE" }),
   deletePartyFile: (id, fileId) => request(`/api/parties/${id}/files/${fileId}`, { method: "DELETE" }),
+  deletePartySignature: (id) => request(`/api/parties/${id}/signature`, { method: "DELETE" }),
   savePartySignature: (id, signature) =>
     request(`/api/parties/${id}/signature`, {
       method: "PUT",

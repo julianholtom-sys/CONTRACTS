@@ -446,14 +446,26 @@ export async function savePartyUpload(partyId, requirementKey, file) {
 }
 
 export function deletePartyUpload(partyId, fileId) {
-  const file = db
-    .prepare("SELECT * FROM party_files WHERE id = ? AND party_id = ? AND source = 'upload'")
-    .get(fileId, partyId);
+  const file = db.prepare("SELECT * FROM party_files WHERE id = ? AND party_id = ?").get(fileId, partyId);
   if (!file) throw new Error("File not found");
-  if (file.requirement_key !== "insurance_certificates") throw new Error("Replace that document instead of deleting it");
   removeStored(file);
   db.prepare("DELETE FROM party_files WHERE id = ?").run(fileId);
   return getPartyRecord(partyId);
+}
+
+/** Removes a contractor, supplier or client record. Contracts already issued keep their own copy. */
+export function deletePartyRecord(id) {
+  const row = partyRow(id);
+  if (!row || !["contractor", "supplier", "client"].includes(row.kind)) {
+    throw new Error("Company record not found");
+  }
+  const files = db.prepare("SELECT * FROM party_files WHERE party_id = ?").all(id);
+  db.prepare("DELETE FROM library_templates WHERE broker_party_id = ? OR contractor_party_id = ?").run(id, id);
+  db.prepare("DELETE FROM party_files WHERE party_id = ?").run(id);
+  db.prepare("DELETE FROM party_registry WHERE party_id = ?").run(id);
+  if (row.signature_ref) removeBytes(row.signature_ref);
+  db.prepare("DELETE FROM directory_parties WHERE id = ?").run(id);
+  for (const file of files) removeStored(file);
 }
 
 export function readPartyFile(partyId, fileId) {

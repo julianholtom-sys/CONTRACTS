@@ -346,6 +346,8 @@ export default function CreateEnvelope() {
                 onChange={mergeParty(setContractor)}
                 records={contractors.filter((row) => row.entity_id === contractEntityId)}
                 showCompanyNumber
+                canDelete
+                onDeleted={(removed) => setContractors((rows) => rows.filter((row) => row.id !== removed))}
               />
               <p className="muted">
                 VAT, insurance, bank, payslip and payroll chain documents, the signature and the director ID are on the
@@ -355,7 +357,14 @@ export default function CreateEnvelope() {
           ) : null}
           <section className="party-card">
             <h3>Client</h3>
-            <PartyFields value={client} onChange={mergeParty(setClient)} records={clients} lookup />
+            <PartyFields
+              value={client}
+              onChange={mergeParty(setClient)}
+              records={clients}
+              lookup
+              canDelete
+              onDeleted={(removed) => setClients((rows) => rows.filter((row) => row.id !== removed))}
+            />
             <p className="muted">
               The client is the only party sent a link. It uploads its incorporation certificate, VAT certificate and
               director ID when signing.
@@ -369,6 +378,8 @@ export default function CreateEnvelope() {
                 onChange={mergeParty(setSupplier)}
                 records={suppliers.filter((row) => row.entity_id === contractEntityId)}
                 showCompanyNumber
+                canDelete
+                onDeleted={(removed) => setSuppliers((rows) => rows.filter((row) => row.id !== removed))}
               />
               <p className="muted">
                 The PAYE letter, the signature and the director ID are added on the supplier record. Its Employers’

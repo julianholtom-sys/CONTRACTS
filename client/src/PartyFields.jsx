@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "./api.js";
+import ConfirmDialog from "./ConfirmDialog.jsx";
 
 export const SIGNER_ROLES = [
   ["director", "Director"],
@@ -26,10 +27,14 @@ export function PartyFields({
   disabled = false,
   showCompanyNumber = false,
   lookup = false,
+  canDelete = false,
+  onDeleted,
 }) {
   const [found, setFound] = useState(null);
   const [looking, setLooking] = useState(false);
   const [lookupError, setLookupError] = useState("");
+  const [pendingDelete, setPendingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   function update(partial) {
     onChange((current) => ({ ...current, ...partial, id: "" }));
@@ -84,6 +89,13 @@ export function PartyFields({
             ))}
           </select>
         </label>
+      ) : null}
+      {canDelete && value.id ? (
+        <div>
+          <button type="button" className="btn danger" disabled={disabled || deleting} onClick={() => setPendingDelete(true)}>
+            Delete this record
+          </button>
+        </div>
       ) : null}
       <div className="signer-row">
         {showCompanyNumber || lookup ? (
@@ -173,6 +185,30 @@ export function PartyFields({
         </label>
       </div>
       {lookupError ? <p className="error">{lookupError}</p> : null}
+      {pendingDelete ? (
+        <ConfirmDialog
+          title="Are you sure?"
+          message={`Delete ${value.company_name || "this record"}? Contracts already issued stay on file.`}
+          confirmLabel="Yes, delete"
+          busy={deleting}
+          onCancel={() => (deleting ? null : setPendingDelete(false))}
+          onConfirm={async () => {
+            setDeleting(true);
+            setLookupError("");
+            try {
+              await api.deleteParty(value.id);
+              const removed = value.id;
+              setPendingDelete(false);
+              onChange(emptyParty());
+              onDeleted?.(removed);
+            } catch (err) {
+              setLookupError(err.message);
+            } finally {
+              setDeleting(false);
+            }
+          }}
+        />
+      ) : null}
       {lookup && (found || value.registered_office) ? (
         <p className="meta">
           {[found?.status, value.registered_office ? `Registered office: ${value.registered_office}` : ""]

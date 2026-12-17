@@ -17,6 +17,7 @@ export default function EnvelopeDetail() {
   const [pepDraft, setPepDraft] = useState({});
   const [signingDates, setSigningDates] = useState({});
   const [pendingVoid, setPendingVoid] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(false);
   const savedDates = useRef({});
 
   async function reload() {
@@ -196,6 +197,9 @@ export default function EnvelopeDetail() {
         >
           Void
         </button>
+        <button className="btn danger" type="button" disabled={Boolean(busy)} onClick={() => setPendingDelete(true)}>
+          Delete
+        </button>
       </div>
       {pendingVoid ? (
         <ConfirmDialog
@@ -211,6 +215,27 @@ export default function EnvelopeDetail() {
               setPendingVoid(false);
             })
           }
+        />
+      ) : null}
+      {pendingDelete ? (
+        <ConfirmDialog
+          title="Are you sure?"
+          message={`Delete “${envelope.title || "Untitled"}”? It will be removed from the app.`}
+          confirmLabel="Yes, delete"
+          busy={busy === "delete"}
+          busyLabel="Deleting…"
+          onCancel={() => (busy ? null : setPendingDelete(false))}
+          onConfirm={async () => {
+            setBusy("delete");
+            setError("");
+            try {
+              await api.deleteEnvelope(id);
+              navigate("/contracts");
+            } catch (err) {
+              setError(err.message);
+              setBusy("");
+            }
+          }}
         />
       ) : null}
       {envelope.contract_needs?.length ? (
