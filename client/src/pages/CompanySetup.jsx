@@ -231,7 +231,7 @@ export default function CompanySetup() {
         <p>
           {tab === "compliance"
             ? `The compliance company sends the contract and the due diligence pack on behalf of ${form.display_name || "this broker"}.`
-            : "Company details and the brand SVG live here. Each contract and each due diligence pack has its own front cover and back cover."}
+            : "Company details and the brand SVG live here. One front cover and one back cover are used on every contract, pack and schedule."}
           {!isNew ? " Company details save as you go." : ""}
         </p>
       </section>
@@ -389,8 +389,8 @@ export default function CompanySetup() {
         <section className="panel form-grid" style={{ marginTop: "1rem" }}>
           <h2>Brand</h2>
           <p className="muted">
-            The brand SVG is used on pages the app lays out. Front and back covers are set on each contract and each
-            due diligence pack. Uploads and deletions save immediately.
+            The brand SVG is used on pages the app lays out. The front cover and back cover are set once for this
+            broker. Uploads and deletions save immediately.
           </p>
           <div className="brand-slots">
             <FileSlot

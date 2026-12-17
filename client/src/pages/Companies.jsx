@@ -43,7 +43,7 @@ export default function Companies() {
     <div>
       <PageHeader
         title="Brokers"
-        lede="Each broker has company details and a brand SVG. Front and back covers are set on each of that broker’s contracts and due diligence packs."
+        lede="Each broker has company details, a brand SVG, and one front cover and one back cover."
         action={
           <Link className="btn" to="/brokers/new">
             Add broker

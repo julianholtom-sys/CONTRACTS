@@ -16,22 +16,18 @@ function assertKey(document, contractType, side) {
   }
 }
 
-export function coverRow(entityId, document, contractType, side) {
-  const exact =
+/** The broker's cover for this side. Every contract, pack and schedule uses it. */
+export function coverRow(entityId, _document, _contractType, side) {
+  if (!COVER_SIDES.includes(side)) return null;
+  return (
     db
       .prepare(
         `SELECT * FROM document_covers
-         WHERE entity_id = ? AND document = ? AND contract_type = ? AND side = ? AND is_active = 1
+         WHERE entity_id = ? AND side = ? AND is_active = 1
          ORDER BY created_at DESC LIMIT 1`
       )
-      .get(entityId, document, contractType, side) || null;
-  if (exact || side !== "back") return exact;
-  // One back cover used on every document, stored once.
-  const backs = db
-    .prepare("SELECT * FROM document_covers WHERE entity_id = ? AND side = 'back' AND is_active = 1 ORDER BY created_at")
-    .all(entityId);
-  const names = new Set(backs.map((row) => row.file_name));
-  return names.size === 1 ? backs[0] : null;
+      .get(entityId, side) || null
+  );
 }
 
 export function coverView(row) {
@@ -45,7 +41,7 @@ export function coverView(row) {
   };
 }
 
-/** Front and back for every contract type, for the contract and for the pack. */
+/** The same front and back cover, repeated for each document so older callers still find it. */
 export function coverMap(entityId) {
   const map = {};
   for (const document of COVER_DOCUMENTS) {
@@ -68,9 +64,7 @@ export async function saveDocumentCover(entityId, document, contractType, side, 
   const stamp = `cover-${document}-${contractType}-${side}-${Date.now()}`;
   const docx = writeBytes("uploads", `${stamp}.docx`, file.buffer);
   const pdf = writeBytes("uploads", `${stamp}.pdf`, preview);
-  db.prepare(
-    "UPDATE document_covers SET is_active = 0 WHERE entity_id = ? AND document = ? AND contract_type = ? AND side = ?"
-  ).run(entityId, document, contractType, side);
+  db.prepare("UPDATE document_covers SET is_active = 0 WHERE entity_id = ? AND side = ?").run(entityId, side);
   const id = newId();
   db.prepare(
     `INSERT INTO document_covers (
@@ -92,9 +86,7 @@ export async function saveDocumentCover(entityId, document, contractType, side, 
 
 export function deleteDocumentCover(entityId, document, contractType, side) {
   assertKey(document, contractType, side);
-  db.prepare(
-    "UPDATE document_covers SET is_active = 0 WHERE entity_id = ? AND document = ? AND contract_type = ? AND side = ?"
-  ).run(entityId, document, contractType, side);
+  db.prepare("UPDATE document_covers SET is_active = 0 WHERE entity_id = ? AND side = ?").run(entityId, side);
 }
 
 function brokerValues(entity) {
