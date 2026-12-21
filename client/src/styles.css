@@ -1594,7 +1594,7 @@ textarea:focus,
   left: calc(0.1 * (100% + 2 * var(--sidebar-pad-x)) - var(--sidebar-pad-x));
   width: calc(0.8 * (100% + 2 * var(--sidebar-pad-x)));
   height: 1px;
-  background: #9ca3af;
+  background: linear-gradient(90deg, #ffffff, #9ca3af 16px, #9ca3af calc(100% - 16px), #ffffff);
   pointer-events: none;
 }
 
