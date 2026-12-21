@@ -1133,14 +1133,27 @@ textarea:focus,
   overflow: auto;
 }
 
-.intro-preview img {
-  max-width: min(480px, 100%);
+.intro-preview table,
+.gmail-signature-editor table {
+  max-width: 100% !important;
+}
+
+.intro-preview table[width="1280"],
+.gmail-signature-editor table[width="1280"],
+.intro-preview table[style*="1280px"],
+.gmail-signature-editor table[style*="1280px"] {
+  width: 100% !important;
+}
+
+.intro-preview img,
+.gmail-signature-editor img {
+  max-width: min(240px, 100%);
   height: auto;
 }
 
-.gmail-signature-editor img {
-  max-width: min(480px, 100%);
-  height: auto;
+.intro-preview,
+.gmail-signature-editor {
+  overflow-wrap: anywhere;
 }
 
 .brand-slots {

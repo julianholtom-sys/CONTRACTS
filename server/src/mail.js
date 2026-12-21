@@ -3,6 +3,7 @@ import { appendEvent } from "./events.js";
 import { findComplianceCompany } from "./compliance.js";
 import { introForBroker } from "./introEmail.js";
 import { deliverMail, smtpConfig } from "./smtp.js";
+import { prepareMailHtml } from "./mailHtml.js";
 
 const REQUIRED_LINK_TYPES = new Set([
   "invitation",
@@ -110,9 +111,11 @@ export function sendTemplatedEmail({
   const subject = renderTemplate(tpl.subject, vars);
   const signatureHtml = String(compliance.email_signature_html || "").trim();
   const signatureText = String(compliance.email_signature_text || "").trim();
-  const bodyHtml = [introHtml, renderTemplate(tpl.body_html, vars), signatureHtml]
-    .filter(Boolean)
-    .join("\n");
+  const prepared = prepareMailHtml(
+    [introHtml, renderTemplate(tpl.body_html, vars), signatureHtml].filter(Boolean).join("\n")
+  );
+  const bodyHtml = prepared.html;
+  const mailAttachments = [...prepared.attachments, ...attachments];
   const bodyText = [introText, renderTemplate(tpl.body_text, vars), signatureText]
     .filter(Boolean)
     .join("\n\n");
@@ -135,8 +138,8 @@ export function sendTemplatedEmail({
     bodyText,
     contentHash,
     now(),
-    attachments.length
-      ? JSON.stringify(attachments.map((file) => ({ filename: file.filename, size: file.content.length })))
+    mailAttachments.length
+      ? JSON.stringify(mailAttachments.map((file) => ({ filename: file.filename, size: file.content.length })))
       : null
   );
 
@@ -149,7 +152,7 @@ export function sendTemplatedEmail({
       subject,
       text: bodyText,
       html: bodyHtml,
-      attachments,
+      attachments: mailAttachments,
       allowOutlook: false,
     })
       .then((delivery) => {
