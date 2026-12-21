@@ -3,6 +3,7 @@ import { db } from "./db.js";
 import { readBytes } from "./storage.js";
 import { embedLogoImage, resolveBrandPack } from "./bake.js";
 import { coverDetails, coverTokens, ukDate } from "./coverStamp.js";
+import { buildChainMapPdf } from "./chainMap.js";
 import { packSources, registryBundle } from "./partyRecords.js";
 import {
   REVIEW_FREQUENCIES,
@@ -134,6 +135,12 @@ export async function buildDueDiligencePdf(envelopeId) {
 
   const attachments = [];
   for (const doc of sources.documents) {
+    if (doc.virtual === "chain_map") {
+      const src = await PDFDocument.load(await buildChainMapPdf(doc.envelopeId, { framed: false }));
+      const indices = src.getPageIndices();
+      attachments.push({ doc, src, indices, pages: indices.length });
+      continue;
+    }
     if (doc.virtual) {
       attachments.push({ doc, pages: 1, virtual: true });
       continue;
@@ -254,6 +261,7 @@ function documentTitle(doc) {
     const searched = searchedOn(doc);
     return `UK Sanctions List screening${searched ? `, ${ukDate(searched)}` : ""}`;
   }
+  if (doc.virtual === "chain_map") return doc.receivedOn ? `Chain map, ${ukDate(doc.receivedOn)}` : "Chain map";
   const date = filingDate(doc.label);
   const name = String(doc.label).replace(/\s+[-—]\s+\d{1,2} \w{3,9} \d{4}$/, "");
   return date ? `${name}, ${chDate(date)}` : name;

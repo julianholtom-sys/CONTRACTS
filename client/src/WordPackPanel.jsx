@@ -322,11 +322,39 @@ export default function WordPackPanel({ envelopeId, pack, busy, run }) {
                   </p>
                 ) : null}
                 {section.blocks.map(renderBlock)}
+                {/chain map/i.test(section.title) ? (
+                  <div className="pack-files pack-wide">
+                    <span className="pack-files-label">Chain map</span>
+                    <div className="upload-file">
+                      <FileThumb
+                        src={api.chainMapUrl(envelopeId)}
+                        mime="application/pdf"
+                        name="chain-map.pdf"
+                        title="Chain map"
+                      />
+                      <p className="meta">Chain map · supplied with this pack</p>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             </details>,
           ];
         })}
         {approvalAt < 0 ? certificateCard : null}
+        {pack.chainMap && !pack.sections.some((section) => /chain map/i.test(section.title)) ? (
+          <div className="pack-files pack-wide">
+            <span className="pack-files-label">Chain map</span>
+            <div className="upload-file">
+              <FileThumb
+                src={api.chainMapUrl(envelopeId)}
+                mime="application/pdf"
+                name="chain-map.pdf"
+                title="Chain map"
+              />
+              <p className="meta">Chain map · supplied with this pack</p>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {pack.compileBlockers?.length && !pack.compiledAt ? (

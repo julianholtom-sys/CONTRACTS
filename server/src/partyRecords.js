@@ -7,6 +7,10 @@ import { screenNames } from "./sanctions.js";
 import { readBytes, removeBytes, writeBytes } from "./storage.js";
 import { fileFinding, insuranceStatement, mergeInsuranceReadings, readInsurancePdf } from "./insuranceReading.js";
 
+function localDay(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 function roleLabel(role) {
   return role === "authorised_signatory" ? "Authorised signatory" : "Director";
 }
@@ -803,12 +807,27 @@ export function packSources(envelopeId) {
       }
       documents.push({ ...docFromFile(roleKey, label, record, file), label: uploadLabel });
     }
+    if (roleKey === "supplier") {
+      documents.push({
+        key: `chain-map:${record.id}`,
+        roleKey,
+        roleLabel: label,
+        companyName: record.company_name,
+        label: "Chain map",
+        source: "generated",
+        virtual: "chain_map",
+        partyId: record.id,
+        envelopeId,
+      });
+    }
   }
   const saved = checksFor(envelopeId);
   for (const doc of documents) {
     const check = saved[doc.key];
     doc.checkedOn = check?.checked_on || "";
-    doc.receivedOn = doc.virtual === "sanctions" ? doc.checkedOn : check?.received_on || "";
+    doc.receivedOn =
+      doc.virtual === "sanctions" ? doc.checkedOn : check?.received_on || (doc.virtual === "chain_map" ? localDay() : "");
+    if (doc.virtual === "chain_map" && !doc.checkedOn) doc.checkedOn = check?.checked_on || localDay();
     doc.checkedBy = check?.checked_by || "";
     if (!doc.receivedOn || !doc.checkedOn) {
       missing.push(`${doc.roleLabel}: received and checked dates for ${doc.label}`);

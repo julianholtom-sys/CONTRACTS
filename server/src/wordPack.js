@@ -26,6 +26,7 @@ import { SIGNATURE_MAX_HEIGHT } from "./signatureInput.js";
 import { readBytes, writeBase64Png, writeBytes } from "./storage.js";
 import { wordFilePdf } from "./wordPreview.js";
 import { paymentModelsLabel } from "./wordContract.js";
+import { buildChainMapPdf } from "./chainMap.js";
 
 /*
  * A broker's own due diligence pack, a Word template, on 3-way lower, 3-way higher and 4-way contracts.
@@ -547,6 +548,7 @@ export function wordPackState(envelopeId) {
     validatedBy: envelope.dd_validated_by || null,
     signedName: envelope.dd_signed_name || null,
     hasFile: Boolean(envelope.dd_storage_ref),
+    chainMap: { label: "Chain map" },
   };
 }
 
@@ -804,7 +806,14 @@ export async function compileWordPack(envelopeId, actor = "staff") {
   const attached = packFiles(envelopeId);
   const annexes = [];
   const annexText = {};
+  let chainMapAdded = false;
+  const addChainMap = async () => {
+    if (chainMapAdded) return;
+    annexes.push({ document: `Chain map, ${generatedOn}`, bytes: await buildChainMapPdf(envelopeId, { framed: false }) });
+    chainMapAdded = true;
+  };
   for (const { key } of evidenceKeys(outline, counts, conditions)) {
+    if (/chain/i.test(key)) await addChainMap();
     const files = filesForKey(envelopeId, record, key, attached);
     if (!files.length) continue;
     const first = annexes.length + 1;
@@ -813,6 +822,7 @@ export async function compileWordPack(envelopeId, actor = "staff") {
     }
     annexText[key] = files.length > 1 ? `Annexes ${first}–${annexes.length}` : `Annex ${first}`;
   }
+  await addChainMap();
 
   const data = {};
   for (const [key, value] of Object.entries({ ...values, ...fixed })) {

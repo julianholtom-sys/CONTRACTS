@@ -33,6 +33,7 @@ import { ensureSeed, ensureSigningEvidence } from "./seed.js";
 import { isPublicApi, login, logout, userFromRequest } from "./auth.js";
 import { firstPagePdf, lookupCompany } from "./companiesHouse.js";
 import { pageShape } from "./pageShape.js";
+import { buildChainMapPdf } from "./chainMap.js";
 import { localDay } from "./ddChecks.js";
 import { coverRow, coverView, deleteDocumentCover, saveDocumentCover } from "./documentCovers.js";
 import { missingEngagement, storedFee, storedPaymentModels, wordContractNeeds } from "./wordContract.js";
@@ -1422,6 +1423,16 @@ app.post("/api/envelopes/:id/pack/files", upload.single("file"), (req, res) => {
 app.delete("/api/envelopes/:id/pack/files/:fileId", (req, res) => {
   try {
     res.json(removeWordPackFile(req.params.id, req.params.fileId));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.get("/api/envelopes/:id/chain-map", async (req, res) => {
+  try {
+    const bytes = await buildChainMapPdf(req.params.id);
+    if (await sendShape(req, res, bytes, "chain-map.pdf")) return;
+    sendStoredBytes(res, bytes, { contentType: "application/pdf", filename: "chain-map.pdf" });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import ConfirmDialog from "../ConfirmDialog.jsx";
+import FileThumb from "../FileThumb.jsx";
 import { EngagementFields } from "../EngagementFields.jsx";
 import { formatWhen } from "../ui.jsx";
 import SaveProgressBar from "../SaveProgressBar.jsx";
@@ -448,6 +449,20 @@ export default function EnvelopeDetail() {
                   </div>
                 );
               })}
+            </div>
+          ) : null}
+          {diligence.documents?.some((doc) => doc.virtual === "chain_map") ? (
+            <div className="pack-files" style={{ marginTop: "1rem" }}>
+              <span className="pack-files-label">Chain map</span>
+              <div className="upload-file">
+                <FileThumb
+                  src={api.chainMapUrl(id)}
+                  mime="application/pdf"
+                  name="chain-map.pdf"
+                  title="Chain map"
+                />
+                <p className="meta">Chain map · supplied with this pack</p>
+              </div>
             </div>
           ) : null}
           <div className="party-card" style={{ marginTop: "1rem" }}>

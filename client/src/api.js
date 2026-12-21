@@ -213,6 +213,7 @@ export const api = {
   },
   deleteWordPackFile: (id, fileId) => request(`/api/envelopes/${id}/pack/files/${fileId}`, { method: "DELETE" }),
   wordPackFileUrl: (id, fileId) => `/api/envelopes/${id}/pack/files/${fileId}`,
+  chainMapUrl: (id) => `/api/envelopes/${id}/chain-map`,
   addSchedule: (entityId, { name, types, file }) => {
     const body = new FormData();
     body.append("name", name);
