@@ -1847,8 +1847,8 @@ textarea:focus,
 }
 
 .home-card-primary {
-  background: linear-gradient(180deg, #2bcdff, #1882f6);
-  color: var(--color-ink);
+  background: linear-gradient(180deg, var(--color-accent-start), var(--color-accent-deep));
+  color: var(--color-on-accent);
   border-color: transparent;
 }
 
@@ -1867,7 +1867,7 @@ textarea:focus,
 }
 
 .home-card-primary:hover {
-  color: var(--color-ink);
+  color: var(--color-on-accent);
   box-shadow: var(--shadow);
 }
 
@@ -1888,8 +1888,8 @@ textarea:focus,
 }
 
 .home-icon.is-primary {
-  background: rgba(255, 255, 255, 0.72);
-  color: #0b5fbf;
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--color-on-accent);
 }
 
 .home-card-foot {
@@ -1901,7 +1901,7 @@ textarea:focus,
 }
 
 .home-card-primary .home-card-foot {
-  color: var(--color-ink);
+  color: var(--color-on-accent);
 }
 
 .home-card-secondary .home-card-foot {
