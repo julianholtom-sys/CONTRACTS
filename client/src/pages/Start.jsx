@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { api } from "../api.js";
 
 function CardIcon({ primary }) {
   return (
@@ -15,6 +17,28 @@ function CardIcon({ primary }) {
 }
 
 export default function Start() {
+  const [counts, setCounts] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .listEnvelopes()
+      .then((rows) => {
+        if (!alive) return;
+        setCounts({
+          inProgress: rows.filter((row) => row.status !== "completed").length,
+          waiting: rows.filter((row) => row.waiting_on_client).length,
+          completed: rows.filter((row) => row.status === "completed").length,
+        });
+      })
+      .catch(() => {
+        if (alive) setCounts({ inProgress: 0, waiting: 0, completed: 0 });
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   return (
     <div className="home-screen">
       <section className="hero-panel">
@@ -44,9 +68,18 @@ export default function Start() {
       <section className="glance" aria-label="At a glance">
         <h2>At a glance</h2>
         <div className="glance-row">
-          <Link to="/contracts">Contracts in progress</Link>
-          <Link to="/contracts">Waiting on a signature</Link>
-          <Link to="/contracts#completed">Completed contracts</Link>
+          <Link to="/contracts">
+            <span className="glance-count">{counts ? counts.inProgress : "–"}</span>
+            Contracts in progress
+          </Link>
+          <Link to="/contracts#waiting">
+            <span className="glance-count">{counts ? counts.waiting : "–"}</span>
+            Waiting on a signature
+          </Link>
+          <Link to="/contracts#completed">
+            <span className="glance-count">{counts ? counts.completed : "–"}</span>
+            Completed contracts
+          </Link>
         </div>
       </section>
     </div>

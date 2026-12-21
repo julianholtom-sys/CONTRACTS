@@ -6,7 +6,7 @@ import ConfirmDialog from "../ConfirmDialog.jsx";
 import SaveProgressBar from "../SaveProgressBar.jsx";
 import SavedSignature from "../SavedSignature.jsx";
 import FileThumb from "../FileThumb.jsx";
-import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "../ui.jsx";
+import { EmptyState, ErrorState, LoadingState, matchesQuery, PageHeader, SearchField, StatusBadge } from "../ui.jsx";
 
 const COPY = {
   contractor: {
@@ -43,9 +43,11 @@ function PartyList({ kind, copy }) {
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     setLoading(true);
+    setQuery("");
     api
       .parties(kind)
       .then(setRows)
@@ -53,8 +55,11 @@ function PartyList({ kind, copy }) {
       .finally(() => setLoading(false));
   }, [kind]);
 
+  const visible = rows.filter((row) =>
+    matchesQuery(query, row.company_name, row.company_number, row.signer_name, row.broker_name)
+  );
   const groups = [];
-  for (const row of rows) {
+  for (const row of visible) {
     const name = kind === "contractor" || kind === "supplier" ? row.broker_name || "No broker" : "";
     const group = groups.find((item) => item.name === name);
     if (group) group.rows.push(row);
@@ -81,7 +86,18 @@ function PartyList({ kind, copy }) {
           {kind === "client" ? "A client appears here when a contract is started." : `Add a ${copy.one.toLowerCase()} when you are ready.`}
         </EmptyState>
       ) : null}
-      {!loading && rows.length > 0 ? groups.map((group) => (
+      {!loading && rows.length > 0 ? (
+        <SearchField
+          value={query}
+          onChange={setQuery}
+          label={`Search ${copy.title.toLowerCase()}`}
+          placeholder="Name, company number or signatory"
+        />
+      ) : null}
+      {!loading && rows.length > 0 && visible.length === 0 ? (
+        <EmptyState title={`No matching ${copy.title.toLowerCase()}`}>Try a name, company number or signatory.</EmptyState>
+      ) : null}
+      {!loading && visible.length > 0 ? groups.map((group) => (
         <div key={group.name || "all"} className="envelope-list">
           {group.name ? <h2>{group.name}</h2> : null}
           {group.rows.map((row) => (
@@ -94,14 +110,14 @@ function PartyList({ kind, copy }) {
                 <div className="meta">
                   {row.company_number || "No company number"} · {row.signer_name}
                 </div>
-                <StatusBadge status={row.uploadsComplete ? "completed" : "sent"}>
+                <StatusBadge status={(kind === "client" ? row.uploadsComplete : !(row.missingUploads || []).length) ? "completed" : "sent"}>
                   {kind === "client"
                     ? row.uploadsComplete
                       ? "Documents on file"
                       : "Waiting for the client"
-                    : row.uploadsComplete
-                      ? "Documents on file"
-                      : "Documents still needed"}
+                    : (row.missingUploads || []).length
+                      ? `Still needed: ${(row.missingUploads || []).join(", ")}`
+                      : "Documents on file"}
                 </StatusBadge>
               </Link>
               <div className="envelope-row-actions">
@@ -181,16 +197,39 @@ function ClientRecord({ id, copy }) {
           {record.signer_name} · {record.signer_role_label} · {record.signer_email}
         </p>
       </section>
-      {(record.contracts || []).length === 0 ? (
-        <p className="muted" style={{ marginTop: "1rem" }}>
-          This client is not on a contract yet.
-        </p>
-      ) : (
+      <section className="panel" style={{ marginTop: "1rem" }}>
+        <h2>Contracts</h2>
+        {(record.contracts || []).length === 0 ? (
+          <p className="muted">This client is not on a contract yet.</p>
+        ) : (
+          <ul className="audit-list">
+            {record.contracts.map((contract) => (
+              <li key={contract.id}>
+                <strong>
+                  {contract.broker_name || "Broker"}
+                  {contract.contract_type_label ? ` · ${contract.contract_type_label}` : ""}
+                </strong>
+                <span>
+                  {contract.next_step || contract.status}
+                  {contract.signed_on ? ` · signed ${contract.signed_on}` : ""}
+                  {" · "}
+                  <Link to={`/envelopes/${contract.id}`}>Open contract</Link>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {(record.contracts || []).length === 0 ? null : (
         record.contracts.map((contract) => (
           <section className="panel" key={contract.id} style={{ marginTop: "1rem" }}>
-            <h2>{contract.title}</h2>
+            <h2>
+              {contract.broker_name || "Contract"}
+              {contract.contract_type_label ? ` · ${contract.contract_type_label}` : ""}
+            </h2>
             <p className="meta">
-              {contract.company_name}
+              {contract.next_step || contract.status}
+              {contract.company_name ? ` · ${contract.company_name}` : ""}
               {contract.company_number ? ` · ${contract.company_number}` : ""}
               {contract.registered_office ? ` · ${contract.registered_office}` : ""}
               {contract.signer_name ? ` · ${contract.signer_name}` : ""}

@@ -1537,6 +1537,19 @@ app.delete("/api/appendices/:id", (req, res) => {
   res.status(204).end();
 });
 
+function envelopeNextStep(envelope, parties) {
+  if (envelope.status === "completed") return "Completed";
+  const client = parties.find((party) => party.role_key === "company");
+  if (envelope.status === "in_progress") {
+    if (client && client.status !== "completed") return "Waiting for the client to sign";
+    return "Waiting to finish";
+  }
+  if (!envelope.dd_compiled_at) return "Due diligence pack still open";
+  if (!envelope.dd_validated_at) return "Waiting for the broker to sign the pack";
+  if (envelope.status === "ready") return "Ready to send";
+  return "Still being prepared";
+}
+
 app.get("/api/envelopes", (_req, res) => {
   const rows = db
     .prepare("SELECT * FROM envelopes ORDER BY created_at DESC")
@@ -1544,9 +1557,26 @@ app.get("/api/envelopes", (_req, res) => {
     .map((e) => {
       const entity = db.prepare("SELECT display_name, slug FROM entities WHERE id = ?").get(e.entity_id);
       const parties = db
-        .prepare("SELECT status, role_id FROM envelope_parties WHERE envelope_id = ?")
+        .prepare(
+          `SELECT p.status, p.role_id, p.company_name, r.role_key
+           FROM envelope_parties p
+           JOIN template_roles r ON r.id = p.role_id
+           WHERE p.envelope_id = ?`
+        )
         .all(e.id);
-      return { ...e, contract_type_label: contractTypeLabel(e.contract_type), entity, party_count: parties.length, parties };
+      const contractor = parties.find((party) => party.role_key === "supplier");
+      const client = parties.find((party) => party.role_key === "company");
+      return {
+        ...e,
+        contract_type_label: contractTypeLabel(e.contract_type),
+        entity,
+        party_count: parties.length,
+        parties,
+        contractor_name: contractor?.company_name || "",
+        client_name: client?.company_name || "",
+        waiting_on_client: e.status === "in_progress" && Boolean(client) && client.status !== "completed",
+        next_step: envelopeNextStep(e, parties),
+      };
     });
   res.json(rows);
 });

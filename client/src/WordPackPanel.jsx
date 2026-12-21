@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import ConfirmDialog from "./ConfirmDialog.jsx";
 import FileThumb from "./FileThumb.jsx";
 import SaveProgressBar from "./SaveProgressBar.jsx";
+import { formatWhen } from "./ui.jsx";
 
 const ROW_NAMES = { directors: "Director", pscs: "PSC", paye_schemes: "PAYE scheme" };
 const FIXED_LABELS = [
@@ -289,11 +290,11 @@ export default function WordPackPanel({ envelopeId, pack, busy, run }) {
       </p>
       {pack.validatedAt ? (
         <p className="meta">
-          Broker signed {new Date(pack.validatedAt).toLocaleString("en-GB")}
+          Broker signed {formatWhen(pack.validatedAt)}
           {pack.signedName ? ` · ${pack.signedName}` : ""}.
         </p>
       ) : pack.compiledAt ? (
-        <p className="meta">Compiled {new Date(pack.compiledAt).toLocaleString("en-GB")}. Waiting for the broker to sign.</p>
+        <p className="meta">Compiled {formatWhen(pack.compiledAt)}. Waiting for the broker to sign.</p>
       ) : (
         <p className="meta">Not compiled yet.</p>
       )}

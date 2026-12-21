@@ -2,24 +2,19 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "../api.js";
 import ConfirmDialog from "../ConfirmDialog.jsx";
-import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "../ui.jsx";
-
-function when(value) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("en-GB");
-}
+import { EmptyState, ErrorState, formatWhen, LoadingState, matchesQuery, PageHeader, SearchField, StatusBadge } from "../ui.jsx";
 
 export default function Dashboard() {
   const location = useLocation();
   const showCompleted = location.hash === "#completed";
+  const showWaiting = location.hash === "#waiting";
   const [envelopes, setEnvelopes] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [busy, setBusy] = useState(false);
   const [reminded, setReminded] = useState("");
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -40,6 +35,10 @@ export default function Dashboard() {
 
   const completed = envelopes.filter((env) => env.status === "completed");
   const inProgress = envelopes.filter((env) => env.status !== "completed");
+  const waiting = envelopes.filter((env) => env.waiting_on_client);
+  const listed = (showCompleted ? completed : showWaiting ? waiting : inProgress).filter((env) =>
+    matchesQuery(query, env.title, env.client_name, env.contractor_name, env.entity?.display_name, env.contract_type_label, env.next_step)
+  );
 
   async function sendReminder(env) {
     setBusy(true);
@@ -70,12 +69,34 @@ export default function Dashboard() {
     }
   }
 
+  const emptyTitle = showCompleted
+    ? "No completed contracts yet"
+    : showWaiting
+      ? "No contracts waiting on a signature"
+      : "No contracts in progress";
+  const emptyCopy = showCompleted
+    ? "Finished contracts are kept here."
+    : showWaiting
+      ? "Issued contracts the client has not signed will be listed here."
+      : "Drafts and sent contracts will be listed here.";
+  const noMatch = !loading && !error && listed.length === 0 && (showCompleted ? completed : showWaiting ? waiting : inProgress).length > 0;
+
   return (
     <div>
       {showCompleted ? (
         <PageHeader
           title="Completed contracts"
           lede="Finished contracts kept in the app. Open one, download it, or delete it."
+        />
+      ) : showWaiting ? (
+        <PageHeader
+          title="Waiting on a signature"
+          lede="Issued contracts the client has not signed yet."
+          action={
+            <Link className="btn" to="/">
+              Start another
+            </Link>
+          }
         />
       ) : (
         <PageHeader
@@ -92,12 +113,21 @@ export default function Dashboard() {
       <ErrorState>{error}</ErrorState>
       {loading ? <LoadingState>Loading contracts…</LoadingState> : null}
 
-      {!showCompleted && !loading && !error && inProgress.length === 0 ? (
-        <EmptyState title="No contracts in progress">Drafts and sent contracts will be listed here.</EmptyState>
+      {!loading && !error && (showCompleted ? completed : showWaiting ? waiting : inProgress).length > 0 ? (
+        <SearchField
+          value={query}
+          onChange={setQuery}
+          label="Search contracts"
+          placeholder="Client, contractor, broker or type"
+        />
       ) : null}
-      {!showCompleted && !loading && inProgress.length > 0 ? (
+
+      {!loading && !error && listed.length === 0 && !noMatch ? <EmptyState title={emptyTitle}>{emptyCopy}</EmptyState> : null}
+      {noMatch ? <EmptyState title="No matching contracts">Try a client, contractor, broker or type.</EmptyState> : null}
+
+      {!showCompleted && !loading && listed.length > 0 ? (
         <div className="envelope-list">
-          {inProgress.map((env) => (
+          {listed.map((env) => (
             <article className="envelope-row" key={env.id}>
               <Link to={`/envelopes/${env.id}`} className="envelope-row-main">
                 <h3>
@@ -105,9 +135,11 @@ export default function Dashboard() {
                   {env.is_sample ? <StatusBadge status="draft">Sample</StatusBadge> : null}
                 </h3>
                 <div className="meta">
+                  {env.contractor_name ? `${env.contractor_name} · ` : ""}
                   {env.entity?.display_name || "Entity"} · {env.contract_type_label || `${env.party_count} parties`} ·{" "}
-                  {when(env.created_at)}
+                  {formatWhen(env.created_at)}
                 </div>
+                {env.next_step ? <div className="meta">{env.next_step}</div> : null}
               </Link>
               <div className="envelope-row-actions">
                 <StatusBadge status={env.status} />
@@ -130,18 +162,16 @@ export default function Dashboard() {
         </div>
       ) : null}
 
-      {showCompleted && !loading && !error && completed.length === 0 ? (
-        <EmptyState title="No completed contracts yet">Finished contracts are kept here.</EmptyState>
-      ) : null}
-      {showCompleted && !loading && completed.length > 0 ? (
+      {showCompleted && !loading && listed.length > 0 ? (
         <div className="envelope-list">
-          {completed.map((env) => (
+          {listed.map((env) => (
             <article className="envelope-row" key={env.id}>
               <div className="envelope-row-main">
                 <h3>{env.title || "Untitled"}</h3>
                 <div className="meta">
+                  {env.contractor_name ? `${env.contractor_name} · ` : ""}
                   {env.entity?.display_name || "Entity"} · {env.contract_type_label || `${env.party_count} parties`} ·{" "}
-                  {when(env.completed_at || env.created_at)}
+                  {formatWhen(env.completed_at || env.created_at)}
                 </div>
               </div>
               <div className="envelope-row-actions">

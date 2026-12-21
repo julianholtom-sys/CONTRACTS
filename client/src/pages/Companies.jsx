@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import ConfirmDialog from "../ConfirmDialog.jsx";
-import { EmptyState, ErrorState, LoadingState, PageHeader } from "../ui.jsx";
+import { EmptyState, ErrorState, LoadingState, matchesQuery, PageHeader, SearchField } from "../ui.jsx";
 
 export default function Companies() {
   const [companies, setCompanies] = useState([]);
@@ -10,6 +10,7 @@ export default function Companies() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [pending, setPending] = useState(null);
+  const [query, setQuery] = useState("");
 
   function load() {
     setLoading(true);
@@ -55,8 +56,19 @@ export default function Companies() {
       {!loading && !error && companies.length === 0 ? (
         <EmptyState title="No brokers yet">Add a broker to keep its contracts and covers.</EmptyState>
       ) : null}
+      {!loading && companies.length > 0 ? (
+        <SearchField
+          value={query}
+          onChange={setQuery}
+          label="Search brokers"
+          placeholder="Name or company number"
+        />
+      ) : null}
+      {!loading && companies.length > 0 && companies.filter((company) => matchesQuery(query, company.display_name, company.legal_name, company.company_number)).length === 0 ? (
+        <EmptyState title="No matching brokers">Try a name or company number.</EmptyState>
+      ) : null}
       {!loading && companies.length > 0 ? <div className="envelope-list">
-        {companies.map((company, i) => (
+        {companies.filter((company) => matchesQuery(query, company.display_name, company.legal_name, company.company_number)).map((company, i) => (
           <div
             key={company.id}
             className="envelope-row"

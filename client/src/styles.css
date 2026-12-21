@@ -1957,13 +1957,35 @@ textarea:focus,
 
 .glance-row a {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
   min-height: var(--tap);
   padding: 14px 16px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   color: var(--color-ink);
+  font-weight: 700;
+}
+
+.glance-count {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.list-search {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 16px;
+}
+
+.list-search span {
+  color: var(--color-ink-soft);
+  font-size: var(--text-sm);
   font-weight: 700;
 }
 

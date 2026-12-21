@@ -1,4 +1,5 @@
 import { db, newId, now } from "./db.js";
+import { contractTypeLabel } from "./contractTemplates.js";
 import { FOUR_WAY_UPLOADS, INSURANCE_POLICIES, PARTY_LABELS, PARTY_UPLOADS, SIGNING_UPLOADS } from "./parties.js";
 import { dropSignatureIfSignerChanged, signatureView } from "./savedSignatures.js";
 import { downloadFiling, fetchCompanyRecord, filingLabel, normaliseCompanyNumber } from "./companiesHouse.js";
@@ -133,6 +134,7 @@ export function serializeRecord(row) {
       row.kind === "client"
         ? clientContracts(row).some((contract) => contract.documents.every((item) => item.file))
         : uploadViews.every((item) => (item.many ? item.complete : item.file)),
+    missingUploads: missingUploadLabels(row, uploadViews, (SIGNING_UPLOADS[row.kind] || []).map(uploadView)),
     fourWayUploads: fourWayViews.some((item) => item.file) || onFourWay(row) ? fourWayViews : [],
     signingUploads: (SIGNING_UPLOADS[row.kind] || []).map(uploadView),
     signature: signatureView(row),
@@ -148,10 +150,42 @@ const CLIENT_DOCUMENTS = [
   ["director_id", "Proof of Director ID (passport or driving license)"],
 ];
 
+const SHORT_UPLOAD_LABELS = {
+  vat: "VAT certificate",
+  insurance_certificates: "Insurance",
+  bank: "Bank statement",
+  payslip: "Payslip",
+  payroll_chain: "Payroll chain map",
+  director_id: "Director ID",
+  paye_letter: "PAYE letter",
+};
+
+function missingUploadLabels(row, uploadViews, signingViews) {
+  if (row.kind === "client") return [];
+  const missing = [];
+  for (const item of [...uploadViews, ...signingViews]) {
+    const present = item.many ? item.complete : item.file;
+    if (!present) missing.push(SHORT_UPLOAD_LABELS[item.key] || item.label);
+  }
+  return missing;
+}
+
+function clientNextStep(party) {
+  if (party.contract_status === "completed") return "Completed";
+  if (party.contract_status === "in_progress") {
+    return party.status === "completed" ? "Waiting to finish" : "Waiting for the client to sign";
+  }
+  if (!party.dd_compiled_at) return "Due diligence pack still open";
+  if (!party.dd_validated_at) return "Waiting for the broker to sign the pack";
+  if (party.contract_status === "ready") return "Ready to send";
+  return "Still being prepared";
+}
+
 function clientParties(row) {
   return db
     .prepare(
-      `SELECT p.*, e.title, e.status AS contract_status, e.created_at AS contract_created
+      `SELECT p.*, e.title, e.status AS contract_status, e.created_at AS contract_created,
+              e.entity_id, e.contract_type, e.dd_compiled_at, e.dd_validated_at
        FROM envelope_parties p
        JOIN template_roles r ON r.id = p.role_id
        JOIN envelopes e ON e.id = p.envelope_id
@@ -221,6 +255,9 @@ function clientContracts(row) {
     id: party.envelope_id,
     title: party.title || "Contract",
     status: party.contract_status || "",
+    broker_name: brokerName(party.entity_id),
+    contract_type_label: contractTypeLabel(party.contract_type),
+    next_step: clientNextStep(party),
     company_name: party.company_name || "",
     company_number: party.company_number || "",
     registered_office: party.registered_office || "",

@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { api } from "../api.js";
 import ConfirmDialog from "../ConfirmDialog.jsx";
 import SignaturePad from "../SignaturePad.jsx";
+import { formatWhen } from "../ui.jsx";
 
 export default function DiligenceRoom() {
   const { token } = useParams();
@@ -75,7 +76,7 @@ export default function DiligenceRoom() {
             <h2>Sign the due diligence pack</h2>
             {session.signed ? (
               <p>
-                {`You signed this pack${session.signedAt ? ` on ${new Date(session.signedAt).toLocaleString("en-GB")}` : ""}.`}
+                {`You signed this pack${session.signedAt ? ` on ${formatWhen(session.signedAt)}` : ""}.`}
               </p>
             ) : (
               <>
@@ -160,7 +161,7 @@ export default function DiligenceRoom() {
             </p>
           ) : null}
           {section.submittedAt ? (
-            <p className="meta">{`Submitted ${new Date(section.submittedAt).toLocaleString("en-GB")}.`}</p>
+            <p className="meta">{`Submitted ${formatWhen(section.submittedAt)}.`}</p>
           ) : null}
           {section.roleKey === "supplier" ? (
             <label className="consent">

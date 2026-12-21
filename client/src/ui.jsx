@@ -40,3 +40,33 @@ export function StatusBadge({ status, children }) {
   const label = children || String(status || "").replaceAll("_", " ");
   return <span className={`badge${status ? ` ${status}` : ""}`}>{label}</span>;
 }
+
+export function formatWhen(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function matchesQuery(query, ...parts) {
+  const needle = String(query || "")
+    .trim()
+    .toLowerCase();
+  if (!needle) return true;
+  return parts.some((part) => String(part || "").toLowerCase().includes(needle));
+}
+
+export function SearchField({ value, onChange, label, placeholder }) {
+  return (
+    <label className="list-search">
+      <span>{label}</span>
+      <input type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />
+    </label>
+  );
+}

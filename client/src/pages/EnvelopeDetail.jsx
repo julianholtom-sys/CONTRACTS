@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import ConfirmDialog from "../ConfirmDialog.jsx";
 import { EngagementFields } from "../EngagementFields.jsx";
+import { formatWhen } from "../ui.jsx";
 import SaveProgressBar from "../SaveProgressBar.jsx";
 import WordPackPanel from "../WordPackPanel.jsx";
 
@@ -303,12 +304,12 @@ export default function EnvelopeDetail() {
           <p className="muted">Date each document, compile, then sign.</p>
           {diligence.validatedAt ? (
             <p className="meta">
-              Broker signed {new Date(diligence.validatedAt).toLocaleString("en-GB")}
+              Broker signed {formatWhen(diligence.validatedAt)}
               {diligence.signedName ? ` · ${diligence.signedName}` : ""}.
             </p>
           ) : diligence.compiledAt ? (
             <p className="meta">
-              Compiled {new Date(diligence.compiledAt).toLocaleString("en-GB")}. Waiting
+              Compiled {formatWhen(diligence.compiledAt)}. Waiting
               for the broker to sign.
             </p>
           ) : (
