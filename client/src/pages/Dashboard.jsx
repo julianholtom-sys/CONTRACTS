@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { api } from "../api.js";
 import ConfirmDialog from "../ConfirmDialog.jsx";
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "../ui.jsx";
@@ -12,6 +12,8 @@ function when(value) {
 }
 
 export default function Dashboard() {
+  const location = useLocation();
+  const showCompleted = location.hash === "#completed";
   const [envelopes, setEnvelopes] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -70,23 +72,30 @@ export default function Dashboard() {
 
   return (
     <div>
-      <PageHeader
-        title="Contracts in progress"
-        lede="Drafts and contracts that have already been started."
-        action={
-          <Link className="btn" to="/">
-            Start another
-          </Link>
-        }
-      />
+      {showCompleted ? (
+        <PageHeader
+          title="Completed contracts"
+          lede="Finished contracts kept in the app. Open one, download it, or delete it."
+        />
+      ) : (
+        <PageHeader
+          title="Contracts in progress"
+          lede="Drafts and contracts that have already been started."
+          action={
+            <Link className="btn" to="/">
+              Start another
+            </Link>
+          }
+        />
+      )}
 
       <ErrorState>{error}</ErrorState>
       {loading ? <LoadingState>Loading contracts…</LoadingState> : null}
 
-      {!loading && !error && inProgress.length === 0 ? (
+      {!showCompleted && !loading && !error && inProgress.length === 0 ? (
         <EmptyState title="No contracts in progress">Drafts and sent contracts will be listed here.</EmptyState>
       ) : null}
-      {!loading && inProgress.length > 0 ? (
+      {!showCompleted && !loading && inProgress.length > 0 ? (
         <div className="envelope-list">
           {inProgress.map((env) => (
             <article className="envelope-row" key={env.id}>
@@ -121,17 +130,10 @@ export default function Dashboard() {
         </div>
       ) : null}
 
-      <div id="completed" className="page-section">
-        <PageHeader
-          title="Completed contracts"
-          lede="Finished contracts kept in the app. Open one, download it, or delete it."
-        />
-      </div>
-
-      {!loading && !error && completed.length === 0 ? (
+      {showCompleted && !loading && !error && completed.length === 0 ? (
         <EmptyState title="No completed contracts yet">Finished contracts are kept here.</EmptyState>
       ) : null}
-      {!loading && completed.length > 0 ? (
+      {showCompleted && !loading && completed.length > 0 ? (
         <div className="envelope-list">
           {completed.map((env) => (
             <article className="envelope-row" key={env.id}>
