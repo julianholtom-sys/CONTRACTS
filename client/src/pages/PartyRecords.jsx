@@ -21,12 +21,19 @@ const COPY = {
     path: "/suppliers",
     intro: "Each supplier belongs to one broker. Add the company number and the HMRC PAYE letter.",
   },
+  client: {
+    title: "Clients",
+    one: "Client",
+    path: "/clients",
+    intro: "A client appears here when a contract is started. Open the record for the details and documents they submitted when they signed.",
+  },
 };
 
 export default function PartyRecords({ kind }) {
   const { id } = useParams();
   const copy = COPY[kind];
   if (!id) return <PartyList kind={kind} copy={copy} />;
+  if (kind === "client") return <ClientRecord id={id} copy={copy} />;
   return <PartyEditor kind={kind} copy={copy} id={id} />;
 }
 
@@ -60,15 +67,19 @@ function PartyList({ kind, copy }) {
         title={copy.title}
         lede={copy.intro}
         action={
-          <Link className="btn" to={`${copy.path}/new`}>
-            Add {copy.one.toLowerCase()}
-          </Link>
+          kind === "client" ? null : (
+            <Link className="btn" to={`${copy.path}/new`}>
+              Add {copy.one.toLowerCase()}
+            </Link>
+          )
         }
       />
       <ErrorState>{error}</ErrorState>
       {loading ? <LoadingState>{`Loading ${copy.title.toLowerCase()}…`}</LoadingState> : null}
       {!loading && !error && rows.length === 0 ? (
-        <EmptyState title={`No ${copy.title.toLowerCase()} yet`}>{`Add a ${copy.one.toLowerCase()} when you are ready.`}</EmptyState>
+        <EmptyState title={`No ${copy.title.toLowerCase()} yet`}>
+          {kind === "client" ? "A client appears here when a contract is started." : `Add a ${copy.one.toLowerCase()} when you are ready.`}
+        </EmptyState>
       ) : null}
       {!loading && rows.length > 0 ? groups.map((group) => (
         <div key={group.name || "all"} className="envelope-list">
@@ -84,7 +95,13 @@ function PartyList({ kind, copy }) {
                   {row.company_number || "No company number"} · {row.signer_name}
                 </div>
                 <StatusBadge status={row.uploadsComplete ? "completed" : "sent"}>
-                  {row.uploadsComplete ? "Documents on file" : "Documents still needed"}
+                  {kind === "client"
+                    ? row.uploadsComplete
+                      ? "Documents on file"
+                      : "Waiting for the client"
+                    : row.uploadsComplete
+                      ? "Documents on file"
+                      : "Documents still needed"}
                 </StatusBadge>
               </Link>
               <div className="envelope-row-actions">
@@ -113,6 +130,120 @@ function PartyList({ kind, copy }) {
             } catch (err) {
               setError(err.message);
             } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function ClientRecord({ id, copy }) {
+  const navigate = useNavigate();
+  const [record, setRecord] = useState(null);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api
+      .party(id)
+      .then(setRecord)
+      .catch((err) => setError(err.message));
+  }, [id]);
+
+  if (error && !record) return <ErrorState>{error}</ErrorState>;
+  if (!record) return <LoadingState>Loading client…</LoadingState>;
+
+  return (
+    <div>
+      <section className="hero-panel">
+        <h1>{record.company_name || copy.one}</h1>
+        <p>{copy.intro}</p>
+      </section>
+      <div className="toolbar">
+        <Link className="btn secondary" to={copy.path}>
+          All clients
+        </Link>
+        <button className="btn danger" type="button" disabled={busy} onClick={() => setPending(true)}>
+          Delete client
+        </button>
+      </div>
+      <ErrorState>{error}</ErrorState>
+      <section className="panel form-grid">
+        <h2>Details</h2>
+        <p className="meta">
+          {record.company_number || "No company number"}
+          {record.registered_office ? ` · ${record.registered_office}` : ""}
+        </p>
+        <p className="meta">
+          {record.signer_name} · {record.signer_role_label} · {record.signer_email}
+        </p>
+      </section>
+      {(record.contracts || []).length === 0 ? (
+        <p className="muted" style={{ marginTop: "1rem" }}>
+          This client is not on a contract yet.
+        </p>
+      ) : (
+        record.contracts.map((contract) => (
+          <section className="panel" key={contract.id} style={{ marginTop: "1rem" }}>
+            <h2>{contract.title}</h2>
+            <p className="meta">
+              {contract.company_name}
+              {contract.company_number ? ` · ${contract.company_number}` : ""}
+              {contract.registered_office ? ` · ${contract.registered_office}` : ""}
+              {contract.signer_name ? ` · ${contract.signer_name}` : ""}
+              {contract.signed_on ? ` · signed ${contract.signed_on}` : ""}
+            </p>
+            <Link to={`/envelopes/${contract.id}`}>Open contract</Link>
+            {contract.fields?.length ? (
+              <ul className="audit-list">
+                {contract.fields.map((field) => (
+                  <li key={`${contract.id}-${field.label}-${field.value}`}>
+                    <strong>{field.label}</strong>
+                    <span>{field.value}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="meta">No details filled in yet.</p>
+            )}
+            <ul className="asset-library fetched-files">
+              {contract.documents.map((item) => (
+                <li key={item.key}>
+                  <strong>{item.label}</strong>
+                  {item.file ? (
+                    <FileThumb
+                      src={api.submittedFileUrl(record.id, item.file.id)}
+                      mime={item.file.mime}
+                      name={item.file.original_name}
+                      title={item.label}
+                    />
+                  ) : (
+                    <p className="meta">Not submitted yet.</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+      {pending ? (
+        <ConfirmDialog
+          title="Are you sure?"
+          message={`Delete ${record.company_name}? It will leave the clients list. Contracts already issued stay on file.`}
+          confirmLabel="Yes, delete client"
+          busy={busy}
+          onCancel={() => (busy ? null : setPending(false))}
+          onConfirm={async () => {
+            setBusy(true);
+            setError("");
+            try {
+              await api.deleteParty(record.id);
+              navigate(copy.path);
+            } catch (err) {
+              setError(err.message);
               setBusy(false);
             }
           }}

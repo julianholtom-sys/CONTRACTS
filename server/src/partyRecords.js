@@ -87,6 +87,7 @@ export function serializeRecord(row) {
     company_name: row.company_name,
     normal_name: row.normal_name || "",
     company_number: row.company_number || "",
+    registered_office: row.registered_office || "",
     signer_name: row.signer_name,
     signer_role: row.signer_role,
     signer_role_label: roleLabel(row.signer_role),
@@ -128,13 +129,121 @@ export function serializeRecord(row) {
       : null,
     companiesHouseFiles: files.filter((file) => file.source === "companies_house").map(publicFile),
     uploads: uploadViews,
-    uploadsComplete: uploadViews.every((item) => (item.many ? item.complete : item.file)),
+    uploadsComplete:
+      row.kind === "client"
+        ? clientContracts(row).some((contract) => contract.documents.every((item) => item.file))
+        : uploadViews.every((item) => (item.many ? item.complete : item.file)),
     fourWayUploads: fourWayViews.some((item) => item.file) || onFourWay(row) ? fourWayViews : [],
     signingUploads: (SIGNING_UPLOADS[row.kind] || []).map(uploadView),
     signature: signatureView(row),
     entity_id: row.entity_id || null,
     broker_name: brokerName(row.entity_id),
+    contracts: row.kind === "client" ? clientContracts(row) : [],
   };
+}
+
+const CLIENT_DOCUMENTS = [
+  ["incorporation_cert", "Certificate of incorporation"],
+  ["vat_certificate", "VAT certificate"],
+  ["director_id", "Proof of Director ID (passport or driving license)"],
+];
+
+function clientParties(row) {
+  return db
+    .prepare(
+      `SELECT p.*, e.title, e.status AS contract_status, e.created_at AS contract_created
+       FROM envelope_parties p
+       JOIN template_roles r ON r.id = p.role_id
+       JOIN envelopes e ON e.id = p.envelope_id
+       WHERE r.role_key = 'company'
+         AND (p.directory_party_id = ? OR (p.directory_party_id IS NULL AND lower(p.company_name) = lower(?)))
+       ORDER BY e.created_at DESC`
+    )
+    .all(row.id, row.company_name);
+}
+
+function clientFields(partyId, envelopeId) {
+  const placed = db
+    .prepare(
+      `SELECT ef.label, ef.field_type, fv.value
+       FROM field_values fv
+       JOIN envelope_fields ef ON ef.id = fv.field_id AND ef.envelope_id = fv.envelope_id
+       WHERE fv.party_id = ? AND fv.envelope_id = ?`
+    )
+    .all(partyId, envelopeId);
+  const rows = placed.length
+    ? placed
+    : db
+        .prepare(
+          `SELECT tf.label, tf.field_type, fv.value
+           FROM field_values fv
+           JOIN template_fields tf ON tf.id = fv.field_id
+           WHERE fv.party_id = ? AND fv.envelope_id = ?`
+        )
+        .all(partyId, envelopeId);
+  return rows
+    .filter((field) => {
+      const value = String(field.value || "").trim();
+      return value && !["signature", "initials", "attachment"].includes(field.field_type) && !value.startsWith("data:");
+    })
+    .map((field) => ({ label: field.label || "Detail", value: String(field.value).trim() }));
+}
+
+function clientDocuments(partyId) {
+  const files = db
+    .prepare(
+      `SELECT f.id, f.original_name, f.mime, f.uploaded_at, r.requirement_key, r.label
+       FROM evidence_files f
+       JOIN evidence_requirements r ON r.id = f.requirement_id
+       WHERE f.party_id = ? AND f.deleted_at IS NULL
+       ORDER BY f.uploaded_at ASC`
+    )
+    .all(partyId);
+  return CLIENT_DOCUMENTS.map(([key, label]) => {
+    const file = files.filter((item) => item.requirement_key === key).at(-1);
+    return {
+      key,
+      label,
+      file: file
+        ? {
+            id: file.id,
+            original_name: file.original_name || label,
+            mime: file.mime || "",
+            uploaded_at: file.uploaded_at || "",
+          }
+        : null,
+    };
+  });
+}
+
+function clientContracts(row) {
+  return clientParties(row).map((party) => ({
+    id: party.envelope_id,
+    title: party.title || "Contract",
+    status: party.contract_status || "",
+    company_name: party.company_name || "",
+    company_number: party.company_number || "",
+    registered_office: party.registered_office || "",
+    signer_name: party.signer_name || "",
+    signed_on: party.signed_on || "",
+    fields: clientFields(party.id, party.envelope_id),
+    documents: clientDocuments(party.id),
+  }));
+}
+
+export function readClientSubmittedFile(clientId, fileId) {
+  const row = partyRow(clientId);
+  if (!row || row.kind !== "client") return null;
+  const partyIds = clientParties(row).map((party) => party.id);
+  if (!partyIds.length) return null;
+  return (
+    db
+      .prepare(
+        `SELECT * FROM evidence_files
+         WHERE id = ? AND deleted_at IS NULL AND party_id IN (${partyIds.map(() => "?").join(",")})`
+      )
+      .get(fileId, ...partyIds) || null
+  );
 }
 
 function brokerName(entityId) {
@@ -273,7 +382,7 @@ function safeCount(json) {
 }
 
 export function listPartyRecords(kind) {
-  if (kind !== "contractor" && kind !== "supplier") throw new Error("Choose a contractor or a supplier");
+  if (!["contractor", "supplier", "client"].includes(kind)) throw new Error("Choose a contractor, a supplier or a client");
   return db
     .prepare("SELECT * FROM directory_parties WHERE kind = ? ORDER BY company_name")
     .all(kind)
@@ -282,7 +391,7 @@ export function listPartyRecords(kind) {
 
 export function getPartyRecord(id) {
   const row = partyRow(id);
-  if (!row || (row.kind !== "contractor" && row.kind !== "supplier")) {
+  if (!row || !["contractor", "supplier", "client"].includes(row.kind)) {
     throw new Error("Company record not found");
   }
   return serializeRecord(row);

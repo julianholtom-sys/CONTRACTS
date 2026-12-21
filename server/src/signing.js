@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { db, newId, now, sha256 } from "./db.js";
 import { appendEvent } from "./events.js";
-import { sendTemplatedEmail } from "./mail.js";
+import { ensureReminderTemplates, sendTemplatedEmail } from "./mail.js";
 import { readBytes, writeBytes, writeBase64Png } from "./storage.js";
 import { envelopePlacedFields, fieldsForParty } from "./documentFields.js";
 import { FINAL_EVIDENCE, PARTY_LABELS, SIGNS_BY_LINK } from "./parties.js";
@@ -161,6 +161,53 @@ export function inviteParty(envelopeId, partyId, { baseUrl, actor = "system" } =
   ).run(partyId);
 
   return { signingLink, tokenId: token.id };
+}
+
+/** Email the client that an issued contract is still unsigned, with a new signing link. */
+export function remindClient(envelopeId, { baseUrl, actor = "staff" } = {}) {
+  const envelope = db.prepare("SELECT * FROM envelopes WHERE id = ?").get(envelopeId);
+  if (!envelope) throw new Error("Contract not found");
+  if (envelope.status !== "in_progress") {
+    throw new Error("A reminder can be sent only while the issued contract is still waiting for the client");
+  }
+  const client = db
+    .prepare(
+      `SELECT p.*, r.role_key, r.label AS role_label
+       FROM envelope_parties p
+       JOIN template_roles r ON r.id = p.role_id
+       WHERE p.envelope_id = ? AND r.role_key = 'company'`
+    )
+    .get(envelopeId);
+  if (!client) throw new Error("This contract has no client");
+  if (client.status === "completed") throw new Error("The client has already signed");
+  if (!client.signer_email) throw new Error("The client has no email address");
+  ensureReminderTemplates();
+  const entity = db.prepare("SELECT * FROM entities WHERE id = ?").get(envelope.entity_id);
+  const token = issuePartyToken(client.id);
+  const signingLink = `${baseUrl}/sign/${token.raw}`;
+  sendTemplatedEmail({
+    entityId: entity.id,
+    templateType: "reminder",
+    to: client.signer_email,
+    envelopeId,
+    partyId: client.id,
+    actor,
+    vars: {
+      signer_name: client.signer_name,
+      signer_company: client.company_name,
+      entity_display_name: entity.display_name,
+      envelope_title: envelope.title || "Document",
+      signing_link: signingLink,
+      expiry_date: envelope.expires_at || "",
+      role_label: client.role_label || "Client",
+      declined_by: "",
+      decline_reason: "",
+    },
+  });
+  db.prepare(
+    "UPDATE envelope_parties SET status = CASE WHEN status = 'pending' THEN 'notified' ELSE status END WHERE id = ?"
+  ).run(client.id);
+  return { tokenId: token.id };
 }
 
 const isCalendarDay = (day) =>

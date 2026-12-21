@@ -17,6 +17,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [reminded, setReminded] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -37,6 +38,20 @@ export default function Dashboard() {
 
   const completed = envelopes.filter((env) => env.status === "completed");
   const inProgress = envelopes.filter((env) => env.status !== "completed");
+
+  async function sendReminder(env) {
+    setBusy(true);
+    setError("");
+    setReminded("");
+    try {
+      await api.remindEnvelope(env.id);
+      setReminded(env.id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -87,6 +102,16 @@ export default function Dashboard() {
               </Link>
               <div className="envelope-row-actions">
                 <StatusBadge status={env.status} />
+                {env.status === "in_progress" ? (
+                  <button
+                    className="btn"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => sendReminder(env)}
+                  >
+                    {reminded === env.id ? "Reminder sent" : "Send reminder"}
+                  </button>
+                ) : null}
                 <button className="btn danger" type="button" onClick={() => setPendingDelete(env)}>
                   Delete
                 </button>

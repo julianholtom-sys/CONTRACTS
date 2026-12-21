@@ -7,10 +7,24 @@ import { deliverMail, smtpConfig } from "./smtp.js";
 const REQUIRED_LINK_TYPES = new Set([
   "invitation",
   "resend",
+  "reminder",
   "turn_notification",
   "dd_request",
   "dd_review",
 ]);
+
+const REMINDER_TEMPLATE = {
+  type: "reminder",
+  subject: "Reminder: please complete {{envelope_title}}",
+  html: "<p>Hi {{signer_name}},</p><p>You have yet to complete <strong>{{envelope_title}}</strong>. Please open the link below and finish the contract.</p><p><a href=\"{{signing_link}}\">Complete the contract</a></p>",
+  text: "Hi {{signer_name}}, you have yet to complete {{envelope_title}}. Please open this link and finish the contract: {{signing_link}}",
+};
+
+const OLD_REMINDER_TEMPLATE = {
+  subject: "Still waiting on {{envelope_title}}",
+  html: "<p>Hi {{signer_name}},</p><p>This is a reminder to complete {{envelope_title}}.</p><p><a href=\"{{signing_link}}\">Sign now</a></p>",
+  text: "Reminder for {{envelope_title}}: {{signing_link}}",
+};
 
 const MERGE_VARS = [
   "signer_name",
@@ -198,12 +212,7 @@ export function seedDefaultEmailTemplates(entityId, userId = null) {
       html: "<p>Hi {{signer_name}},</p><p>Your signing link was reissued.</p><p><a href=\"{{signing_link}}\">Continue</a></p>",
       text: "Hi {{signer_name}}, continue signing: {{signing_link}}",
     },
-    {
-      type: "reminder",
-      subject: "Still waiting on {{envelope_title}}",
-      html: "<p>Hi {{signer_name}},</p><p>This is a reminder to complete {{envelope_title}}.</p><p><a href=\"{{signing_link}}\">Sign now</a></p>",
-      text: "Reminder for {{envelope_title}}: {{signing_link}}",
-    },
+    REMINDER_TEMPLATE,
     {
       type: "turn_notification",
       subject: "Your turn to sign {{envelope_title}}",
@@ -239,6 +248,43 @@ export function seedDefaultEmailTemplates(entityId, userId = null) {
   for (const d of defaults) {
     validateTemplateContent(d.type, d.subject, d.html, d.text);
     insert.run(newId(), entityId, d.type, d.subject, d.html, d.text, userId, now());
+  }
+}
+
+/** Keep a reminder template on every broker, and refresh the unused default wording. */
+export function ensureReminderTemplates() {
+  const entities = db.prepare("SELECT id FROM entities").all();
+  const find = db.prepare(
+    `SELECT id, subject, body_html, body_text, is_active FROM email_templates
+     WHERE entity_id = ? AND template_type = 'reminder'`
+  );
+  const insert = db.prepare(
+    `INSERT OR IGNORE INTO email_templates (
+      id, entity_id, template_type, subject, body_html, body_text,
+      is_active, updated_by, updated_at
+    ) VALUES (?, ?, 'reminder', ?, ?, ?, 1, NULL, ?)`
+  );
+  const update = db.prepare(
+    `UPDATE email_templates
+     SET subject = ?, body_html = ?, body_text = ?, updated_at = ?
+     WHERE id = ?`
+  );
+  for (const entity of entities) {
+    const row = find.get(entity.id);
+    if (!row) {
+      insert.run(newId(), entity.id, REMINDER_TEMPLATE.subject, REMINDER_TEMPLATE.html, REMINDER_TEMPLATE.text, now());
+      continue;
+    }
+    if (
+      row.subject === OLD_REMINDER_TEMPLATE.subject &&
+      row.body_html === OLD_REMINDER_TEMPLATE.html &&
+      row.body_text === OLD_REMINDER_TEMPLATE.text
+    ) {
+      update.run(REMINDER_TEMPLATE.subject, REMINDER_TEMPLATE.html, REMINDER_TEMPLATE.text, now(), row.id);
+    }
+    if (!row.is_active) {
+      db.prepare("UPDATE email_templates SET is_active = 1, updated_at = ? WHERE id = ?").run(now(), row.id);
+    }
   }
 }
 

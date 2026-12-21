@@ -23,6 +23,7 @@ import {
   evidenceGateOpen,
   getActionableParty,
   inviteParty,
+  remindClient,
   issuePartyToken,
   resolveToken,
   signingDatesFor,
@@ -60,6 +61,7 @@ import { clearPartySignature, gapMessage, readPartySignature, savePartySignature
 import {
   getPartyRecord,
   listPartyRecords,
+  readClientSubmittedFile,
   readPartyFile,
   refreshPartyRegistry,
   saveDocChecks,
@@ -586,6 +588,20 @@ app.delete("/api/parties/:id/files/:fileId", async (req, res) => {
     res.json(await deletePartyUpload(req.params.id, req.params.fileId));
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+app.get("/api/parties/:id/submitted/:fileId", async (req, res) => {
+  try {
+    const file = readClientSubmittedFile(req.params.id, req.params.fileId);
+    if (!file) return res.status(404).json({ error: "File not found" });
+    const bytes = readBytes(file.storage_ref);
+    const type = storedMime(file.storage_ref, file.mime || "application/octet-stream");
+    const filename = file.original_name || "file";
+    if (await sendShape(req, res, bytes, filename)) return;
+    sendStoredBytes(res, bytes, { contentType: type, filename });
+  } catch (err) {
+    if (!res.headersSent) res.status(400).json({ error: "File could not be opened" });
   }
 });
 
@@ -1807,6 +1823,15 @@ app.post("/api/envelopes/:id/send", async (req, res) => {
     res.json({ ...getEnvelopeBundle(req.params.id), invite: result });
   } catch (err) {
     res.status(400).json({ error: err.message || "Send failed" });
+  }
+});
+
+app.post("/api/envelopes/:id/remind", (req, res) => {
+  try {
+    remindClient(req.params.id, { baseUrl: publicBase(req), actor: "staff" });
+    res.json(getEnvelopeBundle(req.params.id));
+  } catch (err) {
+    res.status(400).json({ error: err.message || "Reminder could not be sent" });
   }
 });
 

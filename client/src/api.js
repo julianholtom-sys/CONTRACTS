@@ -90,6 +90,7 @@ export const api = {
     return request(`/api/parties/${id}/files`, { method: "POST", body });
   },
   partyFileUrl: (id, fileId) => `/api/parties/${id}/files/${fileId}`,
+  submittedFileUrl: (id, fileId) => `/api/parties/${id}/submitted/${fileId}`,
   deleteParty: (id) => request(`/api/parties/${id}`, { method: "DELETE" }),
   deletePartyFile: (id, fileId) => request(`/api/parties/${id}/files/${fileId}`, { method: "DELETE" }),
   deletePartySignature: (id) => request(`/api/parties/${id}/signature`, { method: "DELETE" }),
@@ -283,6 +284,10 @@ export const api = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ signingDates }),
+    }),
+  remindEnvelope: (id) =>
+    request(`/api/envelopes/${id}/remind`, {
+      method: "POST",
     }),
   voidEnvelope: (id, reason) =>
     request(`/api/envelopes/${id}/void`, {

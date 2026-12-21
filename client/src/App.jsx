@@ -33,6 +33,7 @@ const NAV = [
       { to: "/brokers", label: "Brokers", icon: "brokers", current: (path) => path.startsWith("/brokers") || path.startsWith("/companies") || path.startsWith("/entities") },
       { to: "/contractors", label: "Contractors", icon: "people", current: (path) => path.startsWith("/contractors") },
       { to: "/suppliers", label: "Suppliers", icon: "supplier", current: (path) => path.startsWith("/suppliers") },
+      { to: "/clients", label: "Clients", icon: "clients", current: (path) => path.startsWith("/clients") },
     ],
   },
   {
@@ -52,6 +53,7 @@ function NavIcon({ name }) {
     brokers: "M4 19V8l8-4 8 4v11M9 19v-6h6v6",
     people: "M12 12a3.2 3.2 0 1 0-3.2-3.2A3.2 3.2 0 0 0 12 12zM6 19.2a6 6 0 0 1 12 0",
     supplier: "M4 9h16v10H4zM8 9V7a4 4 0 0 1 8 0v2",
+    clients: "M5 19V7l7-3 7 3v12M9 19v-5h6v5",
     compliance: "M12 3.5 5.5 6.2v5.4c0 3.8 2.6 6.5 6.5 7.4 3.9-.9 6.5-3.6 6.5-7.4V6.2z",
     templates: "M7 3.5h7.2L19 8.2V20.5H7zM14 3.5V8.2H19",
   };
@@ -183,6 +185,8 @@ export default function App() {
       <Route path="/contractors/:id" element={<PartyRecords kind="contractor" />} />
       <Route path="/suppliers" element={<PartyRecords kind="supplier" />} />
       <Route path="/suppliers/:id" element={<PartyRecords kind="supplier" />} />
+      <Route path="/clients" element={<PartyRecords kind="client" />} />
+      <Route path="/clients/:id" element={<PartyRecords kind="client" />} />
       <Route path="/templates" element={<Templates />} />
       <Route path="/library" element={<Library />} />
       <Route path="/new" element={<CreateEnvelope />} />

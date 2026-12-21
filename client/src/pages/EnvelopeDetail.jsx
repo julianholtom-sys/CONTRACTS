@@ -72,6 +72,9 @@ export default function EnvelopeDetail() {
     .replace(/, (?=[^,]*$)/, " and ");
   const today = localToday();
   const inAppSigners = envelope.parties.filter((party) => !party.signs_by_link && party.status !== "completed");
+  const clientWaiting =
+    envelope.status === "in_progress" &&
+    envelope.parties.some((party) => party.signs_by_link && party.status !== "completed");
   const dateSigned = (party) => signingDates[party.role_key] || today;
   const ddLocked = Boolean(diligence?.validatedAt) || !["draft", "ready"].includes(envelope.status);
   const undatedCount = (diligence?.missing || []).filter((item) => item.includes("received and checked dates")).length;
@@ -179,6 +182,16 @@ export default function EnvelopeDetail() {
         >
           {busy === "send" ? "Sending…" : "Send to the client"}
         </button>
+        {clientWaiting ? (
+          <button
+            className="btn"
+            type="button"
+            disabled={Boolean(busy)}
+            onClick={() => run("remind", () => api.remindEnvelope(id))}
+          >
+            {busy === "remind" ? "Sending reminder…" : "Send reminder"}
+          </button>
+        ) : null}
         {envelope.baked_document_id ? (
           <a className="btn secondary" href={api.documentUrl(id, "baked")} target="_blank" rel="noreferrer">
             Open baked PDF
@@ -720,19 +733,29 @@ export default function EnvelopeDetail() {
                   </p>
                 )}
                 {party.signs_by_link && envelope.status === "in_progress" && party.status !== "completed" ? (
-                  <button
-                    type="button"
-                    className="btn secondary"
-                    disabled={Boolean(busy)}
-                    onClick={() =>
-                      run(`link-${party.id}`, async () => {
-                        const result = await api.partyLink(id, party.id);
-                        setLinks((prev) => ({ ...prev, [party.id]: result.signingLink }));
-                      })
-                    }
-                  >
-                    Resend link
-                  </button>
+                  <div className="toolbar" style={{ margin: "0.6rem 0 0" }}>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={Boolean(busy)}
+                      onClick={() => run("remind", () => api.remindEnvelope(id))}
+                    >
+                      {busy === "remind" ? "Sending reminder…" : "Send reminder"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      disabled={Boolean(busy)}
+                      onClick={() =>
+                        run(`link-${party.id}`, async () => {
+                          const result = await api.partyLink(id, party.id);
+                          setLinks((prev) => ({ ...prev, [party.id]: result.signingLink }));
+                        })
+                      }
+                    >
+                      Resend link
+                    </button>
+                  </div>
                 ) : null}
                 {links[party.id] ? (
                   <p className="meta">

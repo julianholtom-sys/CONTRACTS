@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { db, newId, now } from "./db.js";
 import { FINAL_EVIDENCE, PARTY_LABELS } from "./parties.js";
-import { seedDefaultEmailTemplates } from "./mail.js";
+import { ensureReminderTemplates, seedDefaultEmailTemplates } from "./mail.js";
 import { readBytes, writeBytes } from "./storage.js";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { migrate } from "./migrate.js";
@@ -702,6 +702,7 @@ export async function ensureSeed() {
   for (const entity of db.prepare("SELECT id FROM entities").all()) {
     seedDefaultEmailTemplates(entity.id, user.id);
   }
+  ensureReminderTemplates();
   ensureAdminPassword();
   await ensureRecordedContractors();
   markSampleRecords();
