@@ -114,20 +114,50 @@ function chainFacts(envelope) {
   };
 }
 
+function entityRow(entityId) {
+  return db
+    .prepare("SELECT id, display_name, legal_name, company_number, registered_office, brand_json FROM entities WHERE id = ?")
+    .get(entityId);
+}
+
+function contractorChainFacts(party) {
+  const name = text(party.company_name) || "Contractor";
+  return {
+    higher: Boolean(text(party.paye_reference)),
+    reference: text(party.company_number) || name,
+    client: "Named on each contract",
+    contractor: name,
+    contractorNumber: text(party.company_number),
+    supplier: "",
+    payer: name,
+    employer: name,
+    ern: text(party.paye_reference),
+    entities: [],
+  };
+}
+
 /** The clause 6.2 chain map for this contract, drawn in the broker's pack style. */
 export async function buildChainMapPdf(envelopeId, { framed = true } = {}) {
   const envelope = db.prepare("SELECT * FROM envelopes WHERE id = ?").get(envelopeId);
   if (!envelope) throw new Error("Contract not found");
-  const entity = db
-    .prepare("SELECT id, display_name, legal_name, company_number, registered_office, brand_json FROM entities WHERE id = ?")
-    .get(envelope.entity_id);
-  const facts = chainFacts(envelope);
+  return renderChainMap(entityRow(envelope.entity_id), chainFacts(envelope), { framed });
+}
+
+/** The same chain map for a contractor record, before a client is named on a contract. */
+export async function buildContractorChainMapPdf(partyId, { framed = true } = {}) {
+  const party = db.prepare("SELECT * FROM directory_parties WHERE id = ?").get(partyId);
+  if (!party || party.kind !== "contractor") throw new Error("Contractor not found");
+  if (!party.entity_id) throw new Error("This contractor is not assigned to a broker");
+  return renderChainMap(entityRow(party.entity_id), contractorChainFacts(party), { framed });
+}
+
+async function renderChainMap(entity, facts, { framed = true } = {}) {
   const theme = packTheme(entity);
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   let logo = null;
-  const brand = resolveBrandPack(envelope.entity_id);
+  const brand = resolveBrandPack(entity?.id);
   if (brand.logo) {
     try {
       logo = await embedLogoImage(doc, brand.logo);

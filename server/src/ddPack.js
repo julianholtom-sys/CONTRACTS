@@ -664,9 +664,9 @@ function companyFacts(record, documents, annexNo, { pep, packDay, contractor }) 
       [result(has("bank")), "Bank statement for the account paying workers and HMRC", annex("bank")],
       [result(has("payslip")), "Illustrative payslip", annex("payslip")],
       [
-        result(has("payroll_chain")),
+        result(matches(["payroll_chain", "chain_map"]).length > 0),
         "Payroll chain map, with each PAYE reference and Employer Reference Number (ERN) confirmed",
-        annex("payroll_chain"),
+        annex("payroll_chain", "chain_map"),
       ]
     );
   } else {
@@ -757,7 +757,15 @@ function addCertificate(writer, letter, { entity, brokerLegal, broker, details, 
     .map((record) => name(record.companyName, record.normalName))
     .join(" and ");
   const hmrc = [
-    contractor ? `${name(contractor.companyName, contractor.normalName)}’s payroll chain map and PAYE/ERN confirmation${annexFor(contractor, "payroll_chain")}` : "",
+    contractor
+      ? `${name(contractor.companyName, contractor.normalName)}’s payroll chain map and PAYE/ERN confirmation${
+          annexFor(contractor, "payroll_chain") ||
+          (() => {
+            const doc = sources.documents.find((item) => item.partyId === contractor.directoryId && item.virtual === "chain_map");
+            return doc ? ` (Annex\u00a0${annexNo[doc.key]})` : "";
+          })()
+        }`
+      : "",
     supplier ? `${name(supplier.companyName, supplier.normalName)}’s HMRC PAYE registration letter${annexFor(supplier, "paye_letter")}` : "",
   ]
     .filter(Boolean)

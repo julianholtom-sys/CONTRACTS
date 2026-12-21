@@ -33,7 +33,7 @@ import { ensureSeed, ensureSigningEvidence } from "./seed.js";
 import { isPublicApi, login, logout, userFromRequest } from "./auth.js";
 import { firstPagePdf, lookupCompany } from "./companiesHouse.js";
 import { pageShape } from "./pageShape.js";
-import { buildChainMapPdf } from "./chainMap.js";
+import { buildChainMapPdf, buildContractorChainMapPdf } from "./chainMap.js";
 import { localDay } from "./ddChecks.js";
 import { coverRow, coverView, deleteDocumentCover, saveDocumentCover } from "./documentCovers.js";
 import { missingEngagement, storedFee, storedPaymentModels, wordContractNeeds } from "./wordContract.js";
@@ -652,6 +652,16 @@ app.get("/api/parties/:id/signature", (req, res) => {
   const bytes = readPartySignature(req.params.id);
   if (!bytes) return res.status(404).json({ error: "No signature saved" });
   sendStoredBytes(res, bytes, { contentType: "image/png", filename: "signature.png" });
+});
+
+app.get("/api/parties/:id/chain-map", async (req, res) => {
+  try {
+    const bytes = await buildContractorChainMapPdf(req.params.id);
+    if (await sendShape(req, res, bytes, "chain-map.pdf")) return;
+    sendStoredBytes(res, bytes, { contentType: "application/pdf", filename: "chain-map.pdf" });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 app.post("/api/envelopes/:id/dd/checks", (req, res) => {

@@ -615,9 +615,25 @@ function PartyEditor({ kind, copy, id }) {
               </ul>
             ) : null}
           </section>
+          {record.kind === "contractor" ? (
+            <section className="panel" style={{ marginTop: "1rem" }}>
+              <h2>Chain map</h2>
+              <div className="pack-files">
+                <div className="upload-file">
+                  <FileThumb
+                    src={api.contractorChainMapUrl(record.id)}
+                    mime="application/pdf"
+                    name="chain-map.pdf"
+                    title="Chain map"
+                  />
+                  <p className="meta">Drawn from this contractor and its broker. The client is named when a contract is started.</p>
+                </div>
+              </div>
+            </section>
+          ) : null}
           <section className="panel form-grid" style={{ marginTop: "1rem" }}>
             <h2>Documents to add</h2>
-            {record.uploads.map((item) => (
+            {record.uploads.filter((item) => item.key !== "payroll_chain" || item.file).map((item) => (
               <UploadRow
                 key={item.key}
                 partyId={record.id}

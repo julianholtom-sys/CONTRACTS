@@ -137,7 +137,7 @@ export function serializeRecord(row) {
     uploadsComplete:
       row.kind === "client"
         ? clientContracts(row).some((contract) => contract.documents.every((item) => item.file))
-        : uploadViews.every((item) => (item.many ? item.complete : item.file)),
+        : uploadViews.every((item) => item.key === "payroll_chain" || (item.many ? item.complete : item.file)),
     missingUploads: missingUploadLabels(row, uploadViews, (SIGNING_UPLOADS[row.kind] || []).map(uploadView)),
     fourWayUploads: fourWayViews.some((item) => item.file) || onFourWay(row) ? fourWayViews : [],
     signingUploads: (SIGNING_UPLOADS[row.kind] || []).map(uploadView),
@@ -168,6 +168,7 @@ function missingUploadLabels(row, uploadViews, signingViews) {
   if (row.kind === "client") return [];
   const missing = [];
   for (const item of [...uploadViews, ...signingViews]) {
+    if (item.key === "payroll_chain") continue;
     const present = item.many ? item.complete : item.file;
     if (!present) missing.push(SHORT_UPLOAD_LABELS[item.key] || item.label);
   }
@@ -802,7 +803,7 @@ export function packSources(envelopeId) {
       }
       const file = group.at(-1);
       if (!file) {
-        missing.push(`${label}: ${uploadLabel}`);
+        if (key !== "payroll_chain") missing.push(`${label}: ${uploadLabel}`);
         continue;
       }
       documents.push({ ...docFromFile(roleKey, label, record, file), label: uploadLabel });
