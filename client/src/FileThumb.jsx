@@ -25,7 +25,7 @@ function openUrl(src) {
   return hash === -1 ? src : src.slice(0, hash);
 }
 
-export default function FileThumb({ src, mime, name, title }) {
+export default function FileThumb({ src, mime, name, title, actions }) {
   const kind = kindOf(mime, name);
   const [shape, setShape] = useState(null);
 
@@ -67,10 +67,15 @@ export default function FileThumb({ src, mime, name, title }) {
         ) : null}
         {kind === "file" ? <span>No preview</span> : null}
       </a>
-      {href ? (
-        <a className="btn secondary" href={href} target="_blank" rel="noreferrer">
-          Open
-        </a>
+      {href || actions ? (
+        <div className="file-actions">
+          {href ? (
+            <a className="btn secondary" href={href} target="_blank" rel="noreferrer">
+              Open
+            </a>
+          ) : null}
+          {actions}
+        </div>
       ) : null}
     </div>
   );

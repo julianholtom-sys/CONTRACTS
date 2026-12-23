@@ -1273,8 +1273,16 @@ textarea:focus,
   min-width: 0;
 }
 
-.file-preview > .btn {
+.file-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.file-actions .btn {
   min-height: var(--tap);
+  white-space: nowrap;
 }
 
 .file-thumb {

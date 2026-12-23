@@ -30,34 +30,41 @@ export default function FileSlot({
       {hasFile ? (
         <div className="brand-slot-preview">
           {previewUrl ? (
-            <FileThumb src={previewUrl} mime={mime} name={fileName} title={`${label} preview`} />
+            <FileThumb
+              src={previewUrl}
+              mime={mime}
+              name={fileName}
+              title={`${label} preview`}
+              actions={
+                <>
+                  {onUpload ? (
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      disabled={busy}
+                      onClick={() => inputRef.current?.click()}
+                    >
+                      Replace
+                    </button>
+                  ) : null}
+                  {onDelete ? (
+                    <button
+                      type="button"
+                      className="btn danger"
+                      disabled={busy}
+                      onClick={onDelete}
+                    >
+                      {deleteLabel}
+                    </button>
+                  ) : null}
+                </>
+              }
+            />
           ) : (
             <p className="muted">File uploaded</p>
           )}
           <div className="brand-slot-filemeta">
             <span className="meta">{fileName || "Uploaded file"}</span>
-            <div className="brand-slot-actions">
-              {onUpload ? (
-                <button
-                  type="button"
-                  className="btn secondary"
-                  disabled={busy}
-                  onClick={() => inputRef.current?.click()}
-                >
-                  Replace
-                </button>
-              ) : null}
-              {onDelete ? (
-                <button
-                  type="button"
-                  className="btn danger"
-                  disabled={busy}
-                  onClick={onDelete}
-                >
-                  {deleteLabel}
-                </button>
-              ) : null}
-            </div>
           </div>
         </div>
       ) : (

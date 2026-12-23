@@ -424,19 +424,24 @@ export default function CompanySetup() {
                 const label = KIND_LABELS[asset.kind] || asset.kind;
                 return (
                   <li key={asset.id}>
-                    <FileThumb src={href} mime={asset.mime} name={asset.name} title={`${label} preview`} />
+                    <FileThumb
+                      src={href}
+                      mime={asset.mime}
+                      name={asset.name}
+                      title={`${label} preview`}
+                      actions={
+                        <button
+                          type="button"
+                          className="btn danger"
+                          disabled={busy}
+                          onClick={() => setPendingAsset({ ...asset, label })}
+                        >
+                          Delete
+                        </button>
+                      }
+                    />
                     <strong>{label}</strong>
                     <span className="meta">{asset.name}</span>
-                    <div className="asset-library-actions">
-                      <button
-                        type="button"
-                        className="btn danger"
-                        disabled={busy}
-                        onClick={() => setPendingAsset({ ...asset, label })}
-                      >
-                        Delete
-                      </button>
-                    </div>
                   </li>
                 );
               })}

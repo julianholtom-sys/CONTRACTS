@@ -597,18 +597,18 @@ function PartyEditor({ kind, copy, id }) {
                         mime={file.mime}
                         name={file.original_name}
                         title={`${file.label} preview`}
+                        actions={
+                          <button
+                            type="button"
+                            className="btn danger"
+                            disabled={Boolean(busy)}
+                            onClick={() => setRemoving(file)}
+                          >
+                            Delete
+                          </button>
+                        }
                       />
                       <strong>{file.label}</strong>
-                      <div className="asset-library-actions">
-                        <button
-                          type="button"
-                          className="btn danger"
-                          disabled={Boolean(busy)}
-                          onClick={() => setRemoving(file)}
-                        >
-                          Delete
-                        </button>
-                      </div>
                     </li>
                   );
                 })}
@@ -756,21 +756,23 @@ function UploadRow({ partyId, item, disabled, onUpload, onReplace, onRemove }) {
             mime={file.mime}
             name={file.original_name}
             title={file.original_name || item.label}
+            actions={
+              onRemove ? (
+                <>
+                  <button type="button" className="btn secondary" disabled={disabled} onClick={() => pickReplacement(file)}>
+                    Replace
+                  </button>
+                  <button type="button" className="btn danger" disabled={disabled} onClick={() => onRemove(file)}>
+                    Delete
+                  </button>
+                </>
+              ) : null
+            }
           />
           <p className="meta">
             {file.original_name}
             {file.finding ? ` — ${file.finding}` : ""}
           </p>
-          {onRemove ? (
-            <div className="asset-library-actions">
-              <button type="button" className="btn secondary" disabled={disabled} onClick={() => pickReplacement(file)}>
-                Replace
-              </button>
-              <button type="button" className="btn danger" disabled={disabled} onClick={() => onRemove(file)}>
-                Delete
-              </button>
-            </div>
-          ) : null}
         </div>
       ))}
       {item.statement ? <p className="meta">{item.statement}</p> : null}

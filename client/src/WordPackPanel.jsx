@@ -550,25 +550,27 @@ function PackFiles({ className, label, files, disabled, onUpload, onReplace, onR
               mime={file.mime}
               name={file.original_name}
               title={file.original_name}
+              actions={
+                disabled ? null : (
+                  <>
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      onClick={() => {
+                        replaceFile.current = file;
+                        replaceRef.current?.click();
+                      }}
+                    >
+                      Replace
+                    </button>
+                    <button type="button" className="btn danger" onClick={() => onRemove(file)}>
+                      Delete
+                    </button>
+                  </>
+                )
+              }
             />
             <p className="meta">{file.original_name}</p>
-            {disabled ? null : (
-              <div className="asset-library-actions">
-                <button
-                  type="button"
-                  className="btn secondary"
-                  onClick={() => {
-                    replaceFile.current = file;
-                    replaceRef.current?.click();
-                  }}
-                >
-                  Replace
-                </button>
-                <button type="button" className="btn danger" onClick={() => onRemove(file)}>
-                  Delete
-                </button>
-              </div>
-            )}
           </div>
         )
       )}
