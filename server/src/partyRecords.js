@@ -70,7 +70,7 @@ export function serializeRecord(row) {
         many: true,
         files: group.map(publicFile),
         statement: statement.line,
-        complete: statement.complete,
+        complete: group.length > 0,
         file: null,
       };
     }
@@ -613,7 +613,7 @@ export async function savePartyUpload(partyId, requirementKey, file) {
   const reading = adding
     ? mime === "application/pdf"
       ? await readInsurancePdf(file.buffer)
-      : { readable: false, parts: { el: false, pl: false, pi: false, premium: false } }
+      : { readable: false, parts: { el: false, pl: false, pi: false } }
     : null;
   const stored = writeBytes("registry", `${partyId}-${requirementKey}-${file.originalname || "file"}`, file.buffer);
   db.prepare(
@@ -795,9 +795,7 @@ export function packSources(envelopeId) {
     for (const [key, uploadLabel] of uploads) {
       const group = files.filter((item) => item.source === "upload" && item.requirement_key === key);
       if (key === "insurance_certificates") {
-        const statement = insuranceStatement(group.map(storedReading));
         if (!group.length) missing.push(`${label}: ${uploadLabel}`);
-        else if (statement.missing.length) missing.push(`${label}: insurance ${statement.line}`);
         for (const file of group) documents.push({ ...docFromFile(roleKey, label, record, file), label: uploadLabel });
         continue;
       }

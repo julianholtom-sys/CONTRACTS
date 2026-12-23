@@ -1,11 +1,10 @@
 import { extractTextItems } from "./detectFields.js";
 
-/** The parts one insurance submission has to cover, whether they arrive in one file or several. */
+/** The covers the app reads from an insurance policy. A premium receipt is not required. */
 export const INSURANCE_PARTS = [
   ["el", "Employers’ Liability", /employers?'?\s+liabilit/i],
   ["pl", "Public Liability", /public(?:\s+and\s+products)?\s+liabilit/i],
   ["pi", "Professional Indemnity", /professional\s+indemnity/i],
-  ["premium", "Premium receipt", /premium\s+(receipt|paid)|receipt\s+(of|for)\s+premium/i],
 ];
 
 const MONTHS = {
@@ -188,29 +187,26 @@ export function partsFound(reading) {
   return INSURANCE_PARTS.filter(([key]) => reading.parts?.[key]).map(([, label]) => label);
 }
 
-/** What the files already cover, and the parts still to come. */
+/** What the policy files cover. A copy of the policy is enough; a premium receipt is not required. */
 export function insuranceStatement(readings) {
   const list = (readings || []).filter(Boolean);
   const included = [];
-  const missing = [];
   for (const [key, label] of INSURANCE_PARTS) {
     if (list.some((reading) => reading.parts?.[key])) included.push(label);
-    else missing.push(key === "premium" ? "a premium receipt" : label);
   }
-  if (!list.length) return { included, missing, complete: false, line: "" };
+  if (!list.length) return { included, missing: [], complete: false, line: "" };
   const unread = list.filter((reading) => !reading.readable).length;
   const includedText = included.length
     ? `Included: ${joinList(included)}.`
-    : "Nothing in these files was recognised as an insurance part.";
-  const missingText = missing.length ? `Still needed: ${joinList(missing)}.` : "Nothing else is required.";
+    : "A policy copy is on file.";
   const unreadText = unread
     ? `${unread === 1 ? "One file" : `${unread} files`} had no text the app could read.`
     : "";
   return {
     included,
-    missing,
-    complete: missing.length === 0,
-    line: [includedText, missingText, unreadText].filter(Boolean).join(" "),
+    missing: [],
+    complete: true,
+    line: [includedText, unreadText].filter(Boolean).join(" "),
   };
 }
 
